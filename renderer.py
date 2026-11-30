@@ -451,7 +451,7 @@ class Renderer:
         actors.sort(key=lambda item: item[0], reverse=True)
         for _, actor in actors:
             if isinstance(actor, Rect):
-                if not hasattr(game, "bag"):
+                if not hasattr(game, "bag") or game.stage.get("draw_walls"):
                     self.obstacle(game.stage.get("theme", "forest"), actor)
                 continue
             is_player = actor is combat.player

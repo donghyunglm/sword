@@ -1,8 +1,55 @@
-"""지역 수호자: 공통 패링 규칙을 사용하되 핵과 탄환·갑주는 구분한다."""
+"""지역 수호자: 보스별 고유 패턴과 공통 패링 규칙을 조합한다."""
 import math
+from enemy import Enemy
 from final_dragon import FinalDragon
 from projectile import Projectile
 from geometry import Vec
+
+
+class BoarLord(Enemy):
+    """1-3 숲의 길목 보스: 바위 충돌 시 긴 약점 창, 체력 절반 이하 2연속 돌진."""
+    def __init__(self, uid, pos):
+        super().__init__(uid, "boar", pos, hp=10, radius=28)
+        self.max_hp = 10
+        self.name = "마족화된 큰 멧돼지"
+        self.chain_charge = 0
+        self.wall_stunned = False
+
+    def update(self, dt, player, arena, others=()):
+        if self.state == "charge":
+            self.flash = max(0, self.flash - dt)
+            if self.freeze_left > 0:
+                self.freeze_left = max(0, self.freeze_left - dt)
+                return
+            slow = 0.35 if self.slow_left > 0 else 1.0
+            self.slow_left = max(0, self.slow_left - dt)
+            self.pos, blocked = arena.move(self.pos, self.direction * (510 * slow * dt), self.radius, False)
+            self.timer -= dt
+            if blocked:
+                self.state, self.timer = "recover", 1.6
+                self.wall_stunned = True
+                self.chain_charge = 0
+                return
+            if self.timer <= 0:
+                if self.hp <= self.max_hp // 2 and self.chain_charge == 0:
+                    delta = player.pos - self.pos
+                    self.direction = delta.normalized() if delta.length() else self.direction
+                    self.state, self.timer = "tell", 0.45
+                    self.chain_charge = 1
+                else:
+                    self.state, self.timer = "recover", 0.9
+                    self.wall_stunned = False
+                    self.chain_charge = 0
+            return
+        if self.state != "recover":
+            self.wall_stunned = False
+        super().update(dt, player, arena, others)
+
+    def receive_slash(self):
+        damage = 2 if self.state in ("charge", "recover") else 1
+        self.hp -= damage
+        self.flash = 0.16
+        return True
 
 
 class RegionBoss(FinalDragon):

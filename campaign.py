@@ -8,7 +8,7 @@ from player import Player
 from geometry import Arena, Rect, Vec
 from campaign_data import STAGES, REGIONS, CampaignArena
 from campaign_save import DEFAULT_PATH, read, write
-from region_bosses import RegionBoss, FrozenGate
+from region_bosses import BoarLord, RegionBoss, FrozenGate
 from final_dragon import FinalDragon
 from enemy import Enemy
 from items import ITEMS, RECIPES, GEAR, name
@@ -158,8 +158,7 @@ class CampaignGame(LegacyGame):
                 enemy = FinalDragon(1, pos)
                 enemy.name = "부모를 앗아간 마룡"
             elif boss == "boar_lord":
-                enemy = Enemy.make(1, "boar", pos)
-                enemy.hp, enemy.max_hp, enemy.radius, enemy.name = 8, 8, 28, "마족화된 큰 멧돼지"
+                enemy = BoarLord(1, pos)
             else:
                 enemy = RegionBoss(1, pos, boss)
             self.combat.uid = 1
