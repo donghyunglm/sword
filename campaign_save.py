@@ -46,6 +46,11 @@ def validate(data):
     cleared = data.get("cleared")
     if not isinstance(cleared, list) or len(cleared) != len(set(cleared)) or any(type(i) is not int or not 0 <= i < 15 for i in cleared):
         raise ValueError("라운드 기록이 올바르지 않습니다.")
+    stats = data.get("stats")
+    if stats is not None and (not isinstance(stats, dict)
+                              or any(k not in ("play_time", "kills", "max_chain", "parries", "deaths")
+                                     or type(v) not in (int, float) or v < 0 for k, v in stats.items())):
+        raise ValueError("통계 정보가 올바르지 않습니다.")
     return data
 
 

@@ -47,6 +47,7 @@ class Combat:
         self.shot_targets = []
         self.magic_damage = 1
         self.parry_left = self.parry_cooldown = 0.0
+        self.parry_count = 0
         self.counter_left = 0.0
         self.counter_charges = 0
         self.counter_element = None
@@ -434,6 +435,7 @@ class Combat:
                 p.invulnerable = max(p.invulnerable, 0.3)
                 self.element_skill.cooldown = 0
                 self.trail = None
+                self.parry_count += 1
                 self.events.append(("parry_success", enemy.pos))
                 continue
             if isinstance(enemy, FinalDragon) and enemy.state == "stunned":

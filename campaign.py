@@ -47,6 +47,9 @@ class CampaignGame(LegacyGame):
         self.forge_last_click = None
         self.pickup = None
         self.chest_ages = {}
+        self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        self._stage_kills = 0
+        self._stage_parries = 0
 
     def snapshot(self, phase=None):
         phase = phase or self.mode
@@ -61,7 +64,7 @@ class CampaignGame(LegacyGame):
                 "element": self.combat.element, "bag": saved_bag, "equipped": sorted(self.equipped),
                 "cleared": list(self.cleared), "collected": sorted(self.collected), "opened": sorted(self.opened),
                 "quickslots": list(self.quickslots), "forge_job": copy.deepcopy(self.forge_job),
-                "forge_drop": self.forge_drop}
+                "forge_drop": self.forge_drop, "stats": dict(self.stats)}
 
     def persist(self, phase=None):
         if self.training or self.trial:
@@ -85,11 +88,15 @@ class CampaignGame(LegacyGame):
         self.quickslots = list(data.get("quickslots", LEGACY_SLOTS))
         self.forge_job = copy.deepcopy(data.get('forge_job'))
         self.forge_drop = data.get('forge_drop')
+        base = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        base.update(data.get("stats") or {})
+        self.stats = base
 
     def new_game(self):
         self.forge_inputs, self.forge_last_click = {}, None
         self.forge_job = self.forge_drop = None
         self.quickslots = list(DEFAULT_SLOTS)
+        self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
         self.training = self.trial = False
         self.bag = {"healing_potion": 2}
         self.equipped, self.collected, self.opened = set(), set(), set()
@@ -138,6 +145,7 @@ class CampaignGame(LegacyGame):
         self._apply_gear()
         self.mode, self.paused, self.inventory_open, self.storage_open, self.in_hub = "play", False, False, False, False
         self.wave_index, self.gate_open = 0, False
+        self._stage_kills, self._stage_parries = 0, 0
         self.pending_wave, self.wave_wait = [], 0.0
         self.goal, self.banner_left = data["goal"], 5
         self.toast, self.toast_left = data.get("story", ""), 5
@@ -645,6 +653,15 @@ class CampaignGame(LegacyGame):
         self.room.prepare(self)
         c.update(dt, movement)
         self.room.update(self, dt)
+        self.stats["play_time"] = round(self.stats["play_time"] + dt, 3)
+        if c.kills > self._stage_kills:
+            self.stats["kills"] += c.kills - self._stage_kills
+            self._stage_kills = c.kills
+        if c.parry_count > self._stage_parries:
+            self.stats["parries"] += c.parry_count - self._stage_parries
+            self._stage_parries = c.parry_count
+        if c.max_hits > self.stats["max_chain"]:
+            self.stats["max_chain"] = c.max_hits
         self.bag["arrow_bundle"] = c.arrows
         for corpse in self.corpses:
             corpse[1] += dt
@@ -669,6 +686,7 @@ class CampaignGame(LegacyGame):
         if c.player.hp <= 0:
             self.pickup = None
             c.action_lock = 0
+            self.stats["deaths"] += 1
             self.mode = "defeat"
             return
         required = all(not box["required"] or box["id"] in self.collected for box in self.chests)

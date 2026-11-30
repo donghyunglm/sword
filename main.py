@@ -335,6 +335,8 @@ def main(argv=None):
                                 game.exit_to_title()
                             elif key == pico.SDLK_r:
                                 game.retry()
+                            elif key == pico.SDLK_h:
+                                game.return_hub()
                         elif game.pickup:
                             continue
                         elif key == pico.SDLK_SPACE:
@@ -370,6 +372,8 @@ def main(argv=None):
                     elif game.mode == "defeat":
                         if key in (pico.SDLK_r, pico.SDLK_RETURN):
                             game.retry()
+                        elif key == pico.SDLK_h:
+                            game.return_hub()
                         elif key == pico.SDLK_q:
                             game.exit_to_title()
                     elif game.mode == "victory" and key in (pico.SDLK_RETURN, pico.SDLK_q):

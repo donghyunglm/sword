@@ -1,5 +1,6 @@
 """새 모험의 거점·대장간·지도·인벤토리 화면과 입력 영역."""
 import math
+from pathlib import Path
 import time
 import pico2d as p
 from renderer import Renderer, rect, circle, WHITE, INK, GOLD, CYAN, MUTED
@@ -13,6 +14,16 @@ from loot import visible, landed, display_position
 
 
 class CampaignRenderer(Renderer):
+    def __init__(self):
+        super().__init__()
+        self.title_bg = None
+        root = Path(__file__).resolve().parent / 'assets' / 'images'
+        for ext in ('.png', '.jpg'):
+            candidate = root / ('title_bg' + ext)
+            if candidate.exists():
+                self.title_bg = p.load_image(str(candidate))
+                break
+
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
         if game and kind == 'player' and not ghost and game.pickup and pos == game.combat.player.pos:
@@ -27,9 +38,15 @@ class CampaignRenderer(Renderer):
         return self.bank.draw_cell(key, 0, 0, Vec(x, y), w, h)
 
     def title(self, game):
+        if self.title_bg:
+            self.title_bg.draw(560, 380, 1120, 760)
+            rect(0, 0, 1120, 760, INK, 145)
+        else:
+            self.image('sanctuary', 560, 380, 1120, 760)
+            rect(0, 0, 1120, 760, INK, 195)
         super().title(game)
-        rect(80, 120, 980, 32, INK)
-        self.text("4개 지역 · 재료 탐험 · 거점 제작 · 용을 향한 복수", 92, 137, 18, GOLD)
+        rect(80, 120, 980, 32, INK, 220)
+        self.text("4개 지역 · 잔상 연쇄 액션 · 거점 제작 · 용을 향한 복수", 92, 137, 18, GOLD)
 
     def floor(self, game):
         rect(0, 0, 1120, 760, INK)
@@ -137,12 +154,35 @@ class CampaignRenderer(Renderer):
             self.hud(game)
             if game.mode == 'victory':
                 self.shade()
-                self.center('마룡 격파 · 복수의 여정 완료', 420, 32, GOLD)
-                self.center('Enter 타이틀로', 335, 23)
-            elif game.mode == 'defeat': self.menu(game)
+                rect(240, 165, 640, 420, INK, 242)
+                rect(240, 165, 640, 420, GOLD, 220, filled=False)
+                self.center('마룡 격파 · 복수의 여정 완료', 530, 32, GOLD)
+                stats = getattr(game, 'stats', {})
+                seconds = int(stats.get('play_time', 0))
+                mins, secs = divmod(seconds, 60)
+                rows = (
+                    ('플레이 시간', f"{mins}분 {secs:02d}초"),
+                    ('총 처치 수', f"{stats.get('kills', 0)}마리"),
+                    ('최대 잔상 연쇄', f"{stats.get('max_chain', 0)}연쇄"),
+                    ('패링 성공', f"{stats.get('parries', 0)}회"),
+                    ('재도전 횟수', f"{stats.get('deaths', 0)}회"),
+                )
+                for idx, (label, value) in enumerate(rows):
+                    y = 455 - idx * 46
+                    self.text(label, 315, y, 20, MUTED)
+                    self.text(value, 650, y, 23, CYAN if idx == 2 else WHITE)
+                self.center('Enter / Q  타이틀로', 205, 20, GOLD)
+            elif game.mode == 'defeat':
+                self.shade()
+                rect(260, 250, 600, 260, INK, 240)
+                rect(260, 250, 600, 260, GOLD, 180, filled=False)
+                self.center('전투에서 쓰러졌습니다', 445, 32, GOLD)
+                self.center('R / Enter  현재 방 재도전', 375, 20, WHITE)
+                self.center('H  거점으로 귀환 (정비 후 재출발)', 335, 20, CYAN)
+                self.center('Q  타이틀로', 295, 18, MUTED)
             elif game.paused and not game.inventory_open:
                 self.shade()
-                self.center('일시 정지 · Enter 계속 · R 재도전 · Q 타이틀', 380, 23)
+                self.center('일시 정지 · Enter 계속 · R 재도전 · H 거점 · Q 타이틀', 380, 23)
         if game.inventory_open: self.inventory(game)
 
     def forging(self, game):
