@@ -98,7 +98,7 @@ class RegionBoss(FinalDragon):
             theta = base + step * 0.18
             direction = Vec(math.cos(theta), math.sin(theta))
             self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 255,
-                                          radius=11, kind="ember"))
+                                          radius=11, kind="knight_wave"))
 
     def _spawn_zone_pattern(self, player, arena, kind, count):
         b = arena.bounds

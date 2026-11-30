@@ -343,11 +343,44 @@ class Renderer:
                 if combat.player.pos.distance(drop_pos) < 90:
                     self.text("E 획득", drop_pos.x - 27, drop_pos.y + 36, 16, WHITE)
         for bullet in combat.projectiles:
-            row = 1 if bullet.kind == "knight" else 0
-            frame = 2 if bullet.kind == "dragon" else int(self.visual_time * 10) % 4
-            size = 46 if bullet.kind == "dragon" else 34
-            if not self.bank.draw_cell("projectiles", frame, row, bullet.pos, size, size):
-                circle(bullet.pos, bullet.radius, WHITE, 230, True)
+            vel_dir = bullet.velocity.normalized() if bullet.velocity.length() else Vec(0, -1)
+            angle = math.atan2(vel_dir.y, vel_dir.x)
+            if bullet.kind == "ember":
+                # 불타는 지킴이 전용: 회전 화염구 + 불꽃 꼬리
+                tail = bullet.pos - vel_dir * 20
+                line(tail, bullet.pos, FIRE, 200)
+                line(tail + Vec(0, 3), bullet.pos + Vec(0, 3), GOLD, 140)
+                circle(bullet.pos, bullet.radius + 5, FIRE, 110, True)
+                if not self.bank.draw_rotated_cell("fire_projectile", 0, 0, bullet.pos, 52, 52, angle):
+                    circle(bullet.pos, bullet.radius, FIRE, 240, True)
+                    circle(bullet.pos, bullet.radius * 0.5, GOLD, 240, True)
+            elif bullet.kind == "frost":
+                # 얼음 수호수 전용: 날카로운 빙결 결정 창 + 서리 꼬리
+                tail = bullet.pos - vel_dir * 22
+                line(tail, bullet.pos, FROST, 195)
+                circle(bullet.pos, bullet.radius + 4, FROST, 95, True)
+                if not self.bank.draw_rotated_cell("ice_crystal_projectile", 0, 0, bullet.pos, 48, 48, angle):
+                    self.ice_crystal(bullet.pos, vel_dir, 0.85)
+                else:
+                    self.ice_crystal(bullet.pos, vel_dir, 0.55, 190)
+            elif bullet.kind == "knight_wave":
+                # 성문 수호기사 전용: 초승달 황금-백청 검기 파동
+                side = Vec(-vel_dir.y, vel_dir.x)
+                tip = bullet.pos + vel_dir * 12
+                left = bullet.pos - vel_dir * 8 + side * 18
+                right = bullet.pos - vel_dir * 8 - side * 18
+                for offset in (-2, 0, 2):
+                    shift = vel_dir * offset
+                    col = WHITE if offset == 0 else GOLD
+                    line(left + shift, tip + shift, col, 235)
+                    line(tip + shift, right + shift, col, 235)
+                line(bullet.pos - vel_dir * 22, bullet.pos, SOUL, 150)
+            else:
+                row = 1 if bullet.kind == "knight" else 0
+                frame = 2 if bullet.kind == "dragon" else int(self.visual_time * 10) % 4
+                size = 46 if bullet.kind == "dragon" else 34
+                if not self.bank.draw_cell("projectiles", frame, row, bullet.pos, size, size):
+                    circle(bullet.pos, bullet.radius, WHITE, 230, True)
         if combat.dual_mode and combat.echo_pos is not None:
             alpha = int(70 + 100 * combat.echo_remaining / combat.player.trail_lifetime)
             circle(combat.echo_pos, 31, CYAN, 80)
@@ -454,7 +487,19 @@ class Renderer:
                             self.bank.draw_rotated_cell("combat_fx", 3, 0, center,
                                                         visible_reach, 105, angle, 0.85)
             if enemy.state == "charge":
-                line(enemy.pos - enemy.direction * 40, enemy.pos, GOLD, 120)
+                sk = getattr(enemy, "sprite_key", "")
+                if sk == "fire_guardian":
+                    line(enemy.pos - enemy.direction * 48, enemy.pos, FIRE, 210)
+                    for j in range(4):
+                        back = enemy.pos - enemy.direction * (14 + j * 14)
+                        circle(back, 10 - j * 2, GOLD if j % 2 else FIRE, 180, True)
+                elif sk == "ice_guardian":
+                    line(enemy.pos - enemy.direction * 48, enemy.pos, FROST, 210)
+                    for j in range(3):
+                        back = enemy.pos - enemy.direction * (16 + j * 15)
+                        self.ice_crystal(back, enemy.direction, 0.5, 190)
+                else:
+                    line(enemy.pos - enemy.direction * 40, enemy.pos, GOLD, 120)
             if (game.index == 15 or getattr(game, "modern_combat", False)) and hasattr(enemy, "shield_hp"):
                 self.boss_shield(enemy)
                 if enemy.attack == "lunge" and enemy.state in ("tell", "charge"):
