@@ -17,6 +17,7 @@ from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hi
 from loot import OPEN_DELAY, PICKUP_TIME, PICKUP_CONTACT, landed, landing_position
 from encounters import spawn_position
 from room_mechanics import RoomMechanics
+from cutscenes import CutscenePlayer
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
@@ -51,6 +52,7 @@ class CampaignGame(LegacyGame):
         self.tutorial_step = 0
         self._stage_kills = 0
         self._stage_parries = 0
+        self.cutscene = None
 
     def snapshot(self, phase=None):
         phase = phase or self.mode
@@ -93,7 +95,7 @@ class CampaignGame(LegacyGame):
         base.update(data.get("stats") or {})
         self.stats = base
 
-    def new_game(self):
+    def new_game(self, show_opening=False):
         self.forge_inputs, self.forge_last_click = {}, None
         self.forge_job = self.forge_drop = None
         self.quickslots = list(DEFAULT_SLOTS)
@@ -107,7 +109,40 @@ class CampaignGame(LegacyGame):
         self.combat = Combat()
         self.load_stage(0, persist=False)
         self.enter_hub()
-        self.tell("부모를 죽인 용은 자신의 성으로 돌아갔다. 숲을 지나 놈을 찾아가자.", 7)
+        if show_opening:
+            self.start_cutscene("opening")
+        else:
+            self.tell("부모를 죽인 용은 자신의 성으로 돌아갔다. 숲을 지나 놈을 찾아가자.", 7)
+
+    def start_cutscene(self, kind):
+        self.cutscene = CutscenePlayer(kind)
+        self.mode = kind
+        self.paused = False
+        self.inventory_open = False
+
+    def advance_cutscene(self):
+        if not self.cutscene:
+            return False
+        if self.cutscene.advance():
+            self._finish_cutscene()
+        return True
+
+    def skip_cutscene(self):
+        if not self.cutscene:
+            return False
+        self.cutscene.skip()
+        self._finish_cutscene()
+        return True
+
+    def _finish_cutscene(self):
+        kind = self.cutscene.kind if self.cutscene else self.mode
+        self.cutscene = None
+        if kind == "opening":
+            self.enter_hub()
+            self.tell("거점에서 장비를 정비하고 아래쪽 출구로 숲에 출발하세요.", 6)
+        else:
+            self.mode = "victory"
+            self.persist("victory")
 
     def continue_game(self):
         data, self.notice = read(self.save_path)
@@ -551,8 +586,8 @@ class CampaignGame(LegacyGame):
             self.cleared.append(self.index)
         self.next_stage = self.index + 1
         if self.index == 14:
-            self.mode = "victory"
             self.persist("victory")
+            self.start_cutscene("ending")
         elif self.index in (2, 6, 10):
             self.enter_hub()
             self.tell("거점으로 귀환했습니다. 대장간과 보관함에서 다음 여정을 준비하세요.", 5)
@@ -613,6 +648,10 @@ class CampaignGame(LegacyGame):
         self.update_pickup(dt)
         self.toast_left = max(0, self.toast_left - dt)
         self.forge_flash = max(0, self.forge_flash - dt)
+        if self.mode in ("opening", "ending") and self.cutscene:
+            if self.cutscene.update(dt):
+                self._finish_cutscene()
+            return
         if self.mode == "transit":
             self.transit_progress = min(1, self.transit_progress + dt / .35)
             if self.transit_progress >= 1:
