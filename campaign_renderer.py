@@ -58,7 +58,8 @@ class CampaignRenderer(Renderer):
             p.clear_canvas()
             self.image('hub_room', 560, 380, 1120, 760)
             self.image('hub_forge', 265, 465, 170, 160)
-            self.image('hub_storage_closed', 850, 355, 120, 105)
+            self.image('hub_storage_open' if game.storage_open else 'hub_storage_closed', 850, 355, 120, 105)
+            self.image('hub_exit', 560, 112, 120, 92)
             self.actor('player', game.combat.player.pos, game.combat.player.facing,
                        'walk' if game.combat.player.moving else 'idle')
             if game.forge_job: self.forging(game)
@@ -69,12 +70,16 @@ class CampaignRenderer(Renderer):
                 self.text('E ' + name(game.forge_drop), pos.x - 35, pos.y - 35, 16, GOLD)
             rect(0, 670, 1120, 90, INK, 225)
             self.center('여정의 거점', 720, 32, GOLD)
-            for key, pos, label in HUB_FACILITIES:
-                if game.mode == 'hub' and (key != 'map' or game.toast_left <= 0):
-                    self.text(label + ' · E / 클릭', pos.x - 65, pos.y - (35 if key == 'map' else 70), 18, GOLD)
-            self.center('WASD 이동 · 시설 가까이에서 E 또는 클릭 · I 인벤토리', 38, 18)
-            if game.mode == 'hub' and game.toast_left > 0:
-                self.center(game.toast, 85, 16, GOLD)
+            if game.mode == 'hub':
+                for key, pos, label in HUB_FACILITIES:
+                    ly = pos.y + 64 if key == 'map' else pos.y - 72
+                    rect(pos.x - 74, ly - 12, 148, 28, INK, 190)
+                    self.text(label + ' · E / 클릭', pos.x - 65, ly, 18, GOLD)
+                rect(0, 14, 1120, 44, INK, 185)
+                self.center('WASD 이동 · 시설 가까이에서 E 또는 클릭 · I 인벤토리', 36, 18)
+                if game.toast_left > 0:
+                    rect(130, 618, 860, 38, INK, 215)
+                    self.center(game.toast, 637, 16, GOLD)
             if game.mode == 'forge': self.forge(game)
             if game.mode == 'map': self.world_map(game)
         elif game.mode == 'transit':
@@ -173,8 +178,12 @@ class CampaignRenderer(Renderer):
             self.text(f"{loaded} / {count}", x - 20, 380, 20, GOLD if loaded == count else MUTED)
         self.text('재료를 더블클릭해 넣기', 290, 325, 20)
         self.text('완성된 원소석은 E로 획득', 290, 290, 18, MUTED)
-        rect(290, 210, 350, 65, CYAN if game.forge_ready() else MUTED, 80 if game.forge_ready() else 35)
-        self.text('제작하기 · Enter', 355, 243, 26, GOLD if game.forge_ready() else MUTED)
+        ready = game.forge_ready()
+        if ready:
+            self.image('forge_glow', 465, 242, 430, 102)
+        if not self.image('forge_button_normal' if ready else 'forge_button_disabled', 465, 242, 420, 88):
+            rect(290, 210, 350, 65, CYAN if ready else MUTED, 80 if ready else 35)
+        self.text('제작하기 · Enter', 376, 243, 23, GOLD if ready else MUTED)
         for i, (kind, key) in enumerate(game.inventory_entries()):
             x, y = 747 + i % 4 * 86, 515 - i // 4 * 80
             self.shortcut_image(kind + ':' + key, x, y, 42)
@@ -189,12 +198,24 @@ class CampaignRenderer(Renderer):
         self.image('world_map', 560, 400, 1040, 610)
         for i, region in enumerate(REGIONS):
             x = 180 + i * 250
+            cleared = all(s in game.cleared for s in range(region['start'], region['end'] + 1))
+            selected = i == game.map_region
+            if selected:
+                circle(Vec(x, 420), 82, CYAN, 150)
             self.image(region['icon'], x, 420, 150, 150)
-            self.text(f"{i+1}. {region['name']}", x - 90, 305, 20, CYAN if i == game.map_region else WHITE)
+            if cleared:
+                self.image('map_cleared', x + 52, 472, 50, 50)
+            elif not game.region_reason(i):
+                self.image('map_current', x + 52, 472, 48, 48)
+            rect(x - 105, 288, 210, 34, INK, 220)
+            if selected:
+                rect(x - 105, 288, 210, 34, CYAN, 220, filled=False)
+            self.text(f"{i+1}. {region['name']}", x - 90, 305, 20, CYAN if selected else WHITE)
         rect(80, 110, 960, 125, INK, 240)
         self.center(game.region_reason(game.map_region) or '출발 가능 · Enter / 아래 버튼 클릭', 205, 23, GOLD)
         self.center('출발하기', 155, 26, CYAN)
-        self.center('1~4 지역 선택 · Esc 거점으로', 65, 18)
+        rect(0, 46, 1120, 36, INK, 205)
+        self.center('1~4 지역 선택 · Esc 거점으로', 64, 18)
 
     def shortcut_image(self, token, x, y, size=40, skill_icon=False):
         if not token: return
