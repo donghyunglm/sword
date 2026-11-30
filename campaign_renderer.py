@@ -77,7 +77,7 @@ class CampaignRenderer(Renderer):
         # 기존 하트·아이템 슬롯·쿨타임·패링·반격 HUD를 그대로 사용한다.
         super().hud(game)
         rect(780, 652, 340, 108, INK, 255)
-        self.text('출구 개방' if game.gate_open else '적 처치 · 전리품 회수', 790, 722, 18, CYAN)
+        self.text(game.room_objective(), 790, 722, 16, CYAN if game.gate_open else GOLD)
         self.text(f"{min(game.combat.kills, game.goal)} / {game.goal}", 965, 711, 26, GOLD)
         ratio = min(1, game.combat.kills / max(1, game.goal))
         self.ui('progress_frame', 925, 681, 290, 42)
@@ -119,17 +119,24 @@ class CampaignRenderer(Renderer):
             self.center('여정의 거점', 720, 32, GOLD)
             if game.mode == 'hub':
                 label_y = {'forge': 556, 'storage': 420, 'map': 168}
-                action_text = {'forge': 'E · 대장간 열기', 'storage': 'E · 보관함 열기', 'map': 'E · 월드맵 출발'}
+                craftable = game.can_craft_any()
+                action_text = {
+                    'forge': 'E · 대장간 열기 (제작 가능!)' if craftable else 'E · 대장간 열기',
+                    'storage': 'E · 보관함 열기',
+                    'map': 'E · 월드맵 출발',
+                }
                 for key, pos, label in HUB_FACILITIES:
                     active = key == nearest_key
-                    bob = math.sin(self.visual_time * 5) * 2.5 if active else 0
-                    self.pill(action_text[key] if active else label,
+                    highlight_forge = key == 'forge' and craftable and not active
+                    bob = math.sin(self.visual_time * 5) * 2.5 if (active or highlight_forge) else 0
+                    text = action_text[key] if active else ('대장간 · 제작 가능!' if highlight_forge else label)
+                    self.pill(text,
                               pos.x, label_y[key] + bob,
                               size=16 if active else 14,
-                              color=GOLD if active else WHITE,
-                              border=GOLD if active else (110, 96, 74),
+                              color=GOLD if (active or highlight_forge) else WHITE,
+                              border=GOLD if (active or highlight_forge) else (110, 96, 74),
                               bg=(26, 20, 16),
-                              alpha=215 if active else 150,
+                              alpha=215 if active else 175 if highlight_forge else 150,
                               pad_x=13 if active else 10,
                               pad_y=5 if active else 4)
                 rect(0, 14, 1120, 44, INK, 185)
@@ -153,7 +160,13 @@ class CampaignRenderer(Renderer):
             self.floor(game)
             for box in game.chests:
                 key = ('jewel' if box.get('jewel') else 'supply') + '_opening'
-                self.bank.draw(key, Vec(*box['pos']), game.chest_ages.get(box['id'], 0))
+                pos = Vec(*box['pos'])
+                self.bank.draw(key, pos, game.chest_ages.get(box['id'], 0))
+                if (box.get('required') and box['id'] not in game.opened
+                        and not game.combat.enemies and not game.pending_wave):
+                    pulse = 4 * math.sin(self.visual_time * 6)
+                    circle(pos, 34 + pulse, GOLD, 200)
+                    self.pill('E · 필수 상자', pos.x, pos.y + 48 + pulse * 0.5, 14, GOLD, GOLD, INK, 205, 8, 3)
             for drop in game.drops:
                 if not visible(drop):
                     continue

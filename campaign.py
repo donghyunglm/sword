@@ -98,7 +98,7 @@ class CampaignGame(LegacyGame):
     def new_game(self, show_opening=False):
         self.forge_inputs, self.forge_last_click = {}, None
         self.forge_job = self.forge_drop = None
-        self.quickslots = list(DEFAULT_SLOTS)
+        self.quickslots = ['weapon:1', 'item:healing_potion', None, None, None]
         self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
         self.tutorial_step = 0
         self.training = self.trial = False
@@ -464,6 +464,9 @@ class CampaignGame(LegacyGame):
                 element = result.removesuffix('_stone')
                 if element not in self.owned_elements:
                     self.owned_elements.append(element)
+                self.auto_register_shortcut('item:' + result)
+                if element == 'ice':
+                    self.auto_register_shortcut('weapon:2')
                 self.combat.element = element
             else:
                 self.drops.remove(drop)
@@ -477,14 +480,50 @@ class CampaignGame(LegacyGame):
     def pickup_element(self):
         return self.interact()
 
+    def auto_register_shortcut(self, token):
+        if token in ASSIGNABLE and token not in self.quickslots and None in self.quickslots:
+            self.quickslots[self.quickslots.index(None)] = token
+            return True
+        return False
+
+    def can_craft_any(self):
+        if self.forge_job or self.forge_drop:
+            return False
+        return any(
+            not self.bag.get(r['result']) and all(self.bag.get(k, 0) >= c for k, c in r['cost'].items())
+            for r in RECIPES
+        )
+
+    def room_objective(self):
+        if self.gate_open:
+            return "출구 개방 · 문으로 이동"
+        if self.combat.enemies or self.pending_wave or self.wave_index < len(self.stage["waves"]):
+            return "적 처치 · 전리품 회수"
+        if self.drops:
+            return "바닥 전리품 E로 줍기"
+        if any(box["required"] and box["id"] not in self.collected for box in self.chests):
+            return "필수 상자 E로 열기"
+        if self.frozen_gate and not self.frozen_gate.opened:
+            return "불 잔상으로 얼음문 녹이기"
+        return "출구 개방"
+
     def give(self, loot, reward_id):
         if reward_id in self.collected:
             return False
         self.collected.add(reward_id)
+        auto_equipped = []
         for key, count in loot.items():
             self.bag[key] = min(9999, self.bag.get(key, 0) + count)
+            if key in GEAR and key not in self.equipped:
+                self.equipped.add(key)
+                auto_equipped.append(name(key))
+            if 'item:' + key in ASSIGNABLE:
+                self.auto_register_shortcut('item:' + key)
+        if auto_equipped:
+            self._apply_gear()
         self.combat.arrows = self.bag.get("arrow_bundle", 0)
-        self.tell("획득: " + " · ".join(f"{name(k)} {v}" for k, v in loot.items()), 4)
+        suffix = f" ({', '.join(auto_equipped)} 자동 착용)" if auto_equipped else ""
+        self.tell("획득: " + " · ".join(f"{name(k)} {v}" for k, v in loot.items()) + suffix, 4)
         self.combat.events.append(("open", self.combat.player.pos))
         return True
 
@@ -589,8 +628,14 @@ class CampaignGame(LegacyGame):
             self.persist("victory")
             self.start_cutscene("ending")
         elif self.index in (2, 6, 10):
+            cleared_index = self.index
             self.enter_hub()
-            self.tell("거점으로 귀환했습니다. 대장간과 보관함에서 다음 여정을 준비하세요.", 5)
+            if cleared_index == 2:
+                self.tell("요새 열쇠 획득! 아래쪽 출구에서 [2. 불타는 요새]로 출발하세요.", 6)
+            elif cleared_index == 6:
+                self.tell("불의 돌 재료가 모였습니다! 대장간에서 [불의 돌]을 제작하세요.", 6)
+            else:
+                self.tell("얼음의 돌 재료가 모였습니다! 대장간에서 [얼음의 돌]을 제작하세요.", 6)
         else:
             self.begin_transit()
         return True
