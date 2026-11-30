@@ -72,6 +72,53 @@ class BossPatternTests(unittest.TestCase):
         self.assertEqual(g.stats["max_chain"], 3)
         self.assertGreater(g.stats["play_time"], 0)
 
+    def test_boss_phase2_crystals_meteors_and_sweep_breath(self):
+        c = Combat()
+        c.player.pos = Vec(340, 260)
+        dragon = FinalDragon(1, Vec(560, 440))
+        c.enemies = [dragon]
+        start_pos = dragon.pos
+        dragon.state, dragon.timer = "approach", 1.0
+        c.update(0.2)
+        self.assertGreater(dragon.pos.distance(start_pos), 5)
+
+        dragon.hp = dragon.max_hp // 2
+        c.update(0.02)
+        self.assertEqual(dragon.phase, 2)
+        self.assertTrue(any(k == "boss_phase2" for k, _ in c.events))
+        self.assertEqual(sum(d.kind == "crystal" for d in c.devices), 2)
+
+        dragon.state, dragon.timer, dragon.attack = "tell", 0.01, "meteor"
+        dragon.update(0.02, c.player, c.arena)
+        self.assertEqual(len(dragon.hazards) + len(dragon.pending_hazards), 6)
+
+        dragon.state, dragon.timer, dragon.attack = "attack", 0.8, "breath"
+        dragon.direction = Vec(0, -1)
+        initial_dir = dragon.direction
+        dragon.update(0.25, c.player, c.arena)
+        self.assertNotEqual(dragon.direction, initial_dir)
+
+    def test_region_boss_phase2_double_charge_and_multi_volley(self):
+        c = Combat()
+        c.player.pos = Vec(560, 240)
+        fire = RegionBoss(1, Vec(560, 430), "fire_guardian")
+        fire.hp = fire.max_hp // 2
+        fire.state, fire.timer, fire.attack = "tell", 0.01, "nova"
+        fire.update(0.02, c.player, c.arena)
+        self.assertEqual(len(fire.shots), 8)
+        fire.shots.clear()
+        fire.update(0.35, c.player, c.arena)
+        self.assertEqual(len(fire.shots), 8)
+
+        knight = RegionBoss(2, Vec(560, 430), "knight")
+        knight.hp = knight.max_hp // 2
+        knight.update(0.01, c.player, c.arena)
+        knight.state, knight.timer, knight.attack = "charge", 0.01, "lunge"
+        knight.direction = Vec(0, -1)
+        knight.update(0.02, c.player, c.arena)
+        self.assertEqual(knight.state, "tell")
+        self.assertEqual(knight.chain_lunge, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
