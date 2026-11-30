@@ -359,9 +359,9 @@ class Renderer:
             trail_color = CYAN if trail.element == "fire" else element_color(trail.element, trail.weapon)
             trail_fx = None if trail.element == "fire" else trail.element or ("ice" if trail.weapon == 2 else None)
             for a, b in zip(trail.points, trail.points[1:]):
-                line(a, b, trail_color, alpha)
-                if trail_fx:
-                    line(a + Vec(0, 3), b + Vec(0, 3), trail_color, alpha // 2)
+                line(a, b, GOLD if combat.prism and not trail_fx else trail_color, alpha)
+                if trail_fx or combat.prism:
+                    line(a + Vec(0, 3), b + Vec(0, 3), GOLD if combat.prism and not trail_fx else trail_color, alpha // 2)
             visible = trail.visible_points()
             if (game.index == 15 or getattr(game, "modern_combat", False)) and len(visible) > 7:
                 visible = [visible[round(i * (len(visible) - 1) / 6)] for i in range(7)]
@@ -399,7 +399,11 @@ class Renderer:
                         line(tip, Vec(x + 4, pos.y + 5), FROST, min(220, fade + 40))
             if multi_ready and visible:
                 mid = visible[len(visible) // 2]
-                self.text("연쇄 준비!", mid.x - 35, mid.y + 42, 16, GOLD)
+                label = f"{len(locked_enemies)}연쇄 준비!" + (" (+30%)" if combat.prism else "")
+                self.text(label, mid.x - 45, mid.y + 42, 16, GOLD)
+            elif combat.prism and not trail_fx and visible:
+                mid = visible[len(visible) // 2]
+                self.text("강화 잔영 +30%", mid.x - 45, mid.y + 42, 16, GOLD)
         for enemy in combat.enemies:
             if enemy.state == "tell" and enemy.kind != "dragon":
                 color = RED if enemy.kind == "guardian" else GOLD
@@ -584,7 +588,8 @@ class Renderer:
                 q = pos + Vec(math.cos(i * 1.8), math.sin(i * 1.8)) * (age * 80 + 5)
                 rect(q.x, q.y, 4, 4, color, alpha)
             if kind == "recharge":
-                self.text("재대시!", pos.x - 25, pos.y + 42 + age * 30, 18, GOLD)
+                label = f"{combat.last_hits}연쇄 · 재대시!" if combat.last_hits >= 3 else "재대시!"
+                self.text(label, pos.x - (52 if combat.last_hits >= 3 else 25), pos.y + 42 + age * 30, 18, GOLD)
         if self.debug and combat.trail:
             for point in combat.trail.points:
                 circle(point, 2, GOLD, 255, True)
