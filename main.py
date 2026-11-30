@@ -257,13 +257,17 @@ def main(argv=None):
                             game.combat.parry()
                         elif event.button == 1:
                             if game.combat.skill_element:
-                                if not game.combat.element_skill.cast(game.combat, game.combat.player.facing, mouse_pos):
-                                    game.tell("재사용 대기 중" if game.combat.element_skill.cooldown else "먼저 대시로 잔영을 남기세요.", 1)
+                                if game.combat.trail is not None:
+                                    if not game.combat.element_skill.cast(game.combat, game.combat.player.facing, mouse_pos):
+                                        if game.combat.element_skill.cooldown:
+                                            game.tell("재사용 대기 중", 1)
+                                else:
+                                    game.combat.basic_attack()
                             elif not game.combat.auto_echo:
                                 if game.combat.trail is not None or game.combat.echo_pos is not None:
                                     game.combat.slash()
                                 else:
-                                    game.tell("대시로 잔영을 남긴 뒤 좌클릭하세요.", 1)
+                                    game.combat.basic_attack()
                 elif event.type == pico.SDL_KEYDOWN:
                     key = event.key
                     repeat = key in pressed
