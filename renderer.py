@@ -405,6 +405,11 @@ class Renderer:
                 mid = visible[len(visible) // 2]
                 self.text("강화 잔영 +30%", mid.x - 45, mid.y + 42, 16, GOLD)
         for enemy in combat.enemies:
+            if type(enemy).__name__ == "FinalDragon":
+                for device in combat.devices:
+                    if device.kind == "crystal":
+                        line(device.pos, enemy.pos, VIOLET, 165)
+                        line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD, 95)
             if getattr(enemy, "phase", 1) >= 2:
                 aura_r = enemy.radius + 14 + 4 * math.sin(self.visual_time * 12)
                 circle(enemy.pos, aura_r, RED if getattr(enemy, "sprite_key", "") != "ice_guardian" else FROST, 170)

@@ -63,6 +63,7 @@ class RegionBoss(FinalDragon):
         self.elements = [self.shield_element]
         self.shots = []
         self.volley_count = 0
+        self.chain_lunge = 0
         self.move_speed = 110.0 if variant == "knight" else 74.0
 
     def _attack_pool(self):
@@ -114,8 +115,19 @@ class RegionBoss(FinalDragon):
     def update(self, dt, player, arena, others=()):
         previous = self.state
         super().update(dt, player, arena, others)
-        if self.state == "recover" and previous == "charge" and self.sprite_key == "fire_guardian" and self.phase == 2:
-            self._fire_nova(0.2)
+        if self.state in ("stunned", "weak"):
+            self.chain_lunge = 0
+        if self.state == "recover" and previous == "charge":
+            if self.sprite_key == "fire_guardian" and self.phase == 2:
+                self._fire_nova(0.2)
+            elif self.sprite_key == "knight" and self.phase == 2 and self.chain_lunge == 0:
+                self.chain_lunge = 1
+                self.attack = "lunge"
+                self.aim_locked = False
+                self.state, self.timer = "tell", 0.42
+                return
+            else:
+                self.chain_lunge = 0
         if self.state == "attack" and previous != "attack":
             self.volley_count = 1
             if self.sprite_key == "ice_guardian":
