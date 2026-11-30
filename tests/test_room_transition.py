@@ -41,6 +41,24 @@ class RoomTransitionTests(unittest.TestCase):
             self.assertEqual(g.index, index + 1)
             self.assertEqual(g.mode, 'play')
 
+    def test_arena_blocks_upper_wall_during_combat_and_opens_doorway_on_clear(self):
+        for index in range(15):
+            g = CampaignGame('.cache/unused-bounds-test.json')
+            g.start_trial(index)
+            arena = g.combat.arena
+            self.assertTrue(arena.valid(g.combat.player.pos, g.combat.player.radius), index)
+            self.assertFalse(arena.valid(Vec(560, 560), 16), index)
+            self.assertFalse(arena.valid(Vec(200, 560), 16), index)
+        g = CampaignGame('.cache/unused-bounds-test.json')
+        g.start_trial(0)
+        g.combat.enemies = []
+        g.wave_index = len(g.stage['waves'])
+        g.update(.02)
+        self.assertTrue(g.gate_open)
+        self.assertTrue(g.combat.arena.exit_open)
+        self.assertTrue(g.combat.arena.valid(Vec(560, 560), g.combat.player.radius))
+        self.assertFalse(g.combat.arena.valid(Vec(200, 560), g.combat.player.radius))
+
 
 if __name__ == '__main__':
     unittest.main()

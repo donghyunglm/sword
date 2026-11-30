@@ -29,9 +29,9 @@ def configure(stages):
 
 
 def spawn_position(arena, desired, player, radius, occupied=()):
-    # 벽 안·캐릭터 옆·다른 적과 겹치는 위치 대신 가까운 유효 지점을 찾는다.
+    # 벽 안·맵 상단 경계 밖·캐릭터 옆·다른 적과 겹치는 위치 대신 가까운 유효 지점을 찾는다.
     candidates = [desired]
-    candidates += [Vec(x, y) for y in range(155, 591, 55) for x in range(100, 1031, 65)]
+    candidates += [Vec(x, y) for y in range(175, 505, 50) for x in range(135, 985, 65)]
     valid = [p for p in candidates if arena.valid(p, radius) and p.distance(player) >= 140
              and all(p.distance(other) >= radius * 2 + 8 for other in occupied)]
     return min(valid, key=lambda p: p.distance(desired)) if valid else desired

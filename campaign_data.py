@@ -21,10 +21,10 @@ def stage(sid, title, region, background, enemies=(), boss=None, chests=(), **ex
 
 
 STAGES = [
-    stage("1-1", "숲의 입구", 0, "forest", [("wolf", 350, 470), ("wolf", 740, 470), ("wolf", 560, 520)],
+    stage("1-1", "숲의 입구", 0, "forest", [("wolf", 350, 455), ("wolf", 740, 455), ("wolf", 560, 495)],
           chests=[chest(270, 290, {"healing_potion": 1})],
           story="부모를 죽인 용의 흔적은 이 숲을 지나 성으로 이어진다."),
-    stage("1-2", "뒤틀린 숲길", 0, "forest", [("wolf", 330, 460), ("boar", 770, 470), ("wolf", 590, 520)],
+    stage("1-2", "뒤틀린 숲길", 0, "forest", [("wolf", 330, 445), ("boar", 770, 455), ("wolf", 590, 495)],
           chests=[chest(840, 260, {"healing_potion": 1})], walls=[[260, 330, 75, 55], [760, 340, 85, 55]],
           story="마족화된 짐승들을 지나면 용이 불태운 요새가 나온다."),
     stage("1-3", "숲의 길목", 0, "forest", boss="boar_lord", boss_pos=[560, 450],
@@ -68,12 +68,12 @@ STAGES = [
     stage("3-4", "얼음 수호수", 2, "frozen_land_boss", boss="ice_guardian", boss_pos=[560, 455],
           boss_loot={"frost_core": 1}, story="불화살로 얼음 갑주를 깨고 수호수의 빙결핵을 회수하자."),
     stage("4-1", "용의 성 외벽", 3, "fortress",
-          [("mage", 320, 480), ("sentinel", 780, 470), ("wolf", 540, 520)],
+          [("mage", 320, 465), ("sentinel", 780, 460), ("wolf", 540, 495)],
           chests=[chest(300, 260, {"magic_resist_amulet": 1, "arrow_bundle": 24}, True)],
           walls=[[300, 350, 85, 55], [750, 350, 85, 55]],
           story="용의 성문을 넘었다. 원소와 장비를 점검하자."),
     stage("4-2", "마법 회랑", 3, "sanctuary",
-          [("mage", 310, 470), ("sentinel", 790, 470), ("mage", 560, 530), ("wolf", 430, 410)],
+          [("mage", 310, 460), ("sentinel", 790, 460), ("mage", 560, 495), ("wolf", 430, 410)],
           chests=[chest(280, 260, {"healing_potion": 2, "arrow_bundle": 24})],
           hazards="magic", walls=[[410, 360, 65, 70], [645, 360, 65, 70]],
           story="얼음으로 적을 묶고 불화살로 멀리 있는 마법사를 공격하자."),
@@ -95,11 +95,25 @@ STAGES[8]['walls'] = [[405, 110, 210, 95]]
 class CampaignArena(Arena):
     def __init__(self, data):
         super().__init__([Rect(*wall) for wall in data.get("walls", [])])
+        self.exit_pos = Vec(*data.get("exit", [560, 585]))
+        self.exit_open = False
+        # 배경 외곽의 숲·성벽·절벽 위와 좌상단 퀵슬롯 영역으로 캐릭터·적이 올라가지 못하게 제한한다.
+        horizontal = self.exit_pos.x > 900
+        self.bounds = Rect(85, 148, 945, 386) if horizontal else Rect(100, 148, 920, 386)
         self.route = [Vec(*p) for p in data.get("corridor", [])]
         self.half_width = data.get("corridor_width", 90)
 
+    def _in_open_doorway(self, pos, radius):
+        if not self.exit_open or self.exit_pos.y <= self.bounds.y + self.bounds.h:
+            return False
+        door_top = self.exit_pos.y + 8
+        return (abs(pos.x - self.exit_pos.x) <= 38 - radius
+                and self.bounds.y + self.bounds.h - radius <= pos.y <= door_top - radius)
+
     def valid(self, pos, radius):
-        if not super().valid(pos, radius):
+        if any(w.touches_circle(pos, radius) for w in self.walls):
+            return False
+        if not super().valid(pos, radius) and not self._in_open_doorway(pos, radius):
             return False
         if not self.route:
             return True

@@ -372,6 +372,8 @@ class CampaignGame(LegacyGame):
             self.chest_ages[box['id']] = 0
             self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), delay=OPEN_DELAY)
             self.gate_open = False
+            if hasattr(self.combat.arena, 'exit_open'):
+                self.combat.arena.exit_open = False
             self.combat.events.append(('chest_open', Vec(*box['pos'])))
             self.tell('상자가 열렸습니다. 떨어진 아이템 가까이에서 E로 주우세요.', 4)
             self.persist("play")
@@ -675,8 +677,10 @@ class CampaignGame(LegacyGame):
         if not self.training and not c.enemies and not self.pending_wave and self.wave_index == len(self.stage["waves"]) and required and melted and not self.drops:
             if not self.gate_open:
                 self.gate_open = True
+                if hasattr(c.arena, 'exit_open'):
+                    c.arena.exit_open = True
                 self.tell("길이 열렸습니다. 출구로 이동하세요.", 4)
-            if c.player.pos.distance(Vec(*self.stage["exit"])) < 35:
+            if c.player.pos.distance(Vec(*self.stage["exit"])) < 42:
                 self.enter_gate()
 
     def update_waves(self, dt):
