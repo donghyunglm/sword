@@ -119,7 +119,7 @@ class Renderer:
     def consume(self, events):
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
-                        "fire_blast", "melt_burst", "boss_impact", "boss_breath", "boss_hit", "boss_phase2",
+                        "fire_blast", "melt_burst", "burst_slash", "boss_impact", "boss_breath", "boss_hit", "boss_phase2",
                         "production", "beacon_hit", "boar_stun", "rear_break",
                         "combo_finish", "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
@@ -129,10 +129,10 @@ class Renderer:
                 self.shake = max(self.shake, 0.08 if kind != "chain_hit" else 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
-            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2", "melt_burst"):
-                self.shake = max(self.shake, 0.22 if kind == "boss_phase2" else 0.16)
-                self.impact_flash = max(self.impact_flash, 0.12 if kind == "boss_phase2" else 0.08)
-                self.hitstop = max(self.hitstop, 0.06 if kind == "boss_phase2" else 0.045)
+            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2", "melt_burst", "burst_slash"):
+                self.shake = max(self.shake, 0.24 if kind in ("boss_phase2", "burst_slash") else 0.16)
+                self.impact_flash = max(self.impact_flash, 0.14 if kind in ("boss_phase2", "burst_slash") else 0.08)
+                self.hitstop = max(self.hitstop, 0.07 if kind == "burst_slash" else 0.06 if kind == "boss_phase2" else 0.045)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
                 self.impact_flash = 0.13 if kind != "boss_hit" else 0.08
         events.clear()
@@ -528,6 +528,19 @@ class Renderer:
                 circle(actor.pos, actor.radius + 7, FROST, 130)
             if self.debug:
                 circle(actor.pos, actor.radius, GOLD if is_player else RED, 200)
+        for g in getattr(combat, "burst_ghosts", ()):
+            alpha = int(max(0, 1 - g["age"] / 0.5) * 230)
+            circle(g["pos"], 24 + g["age"] * 45, GOLD, alpha // 2)
+            self.actor("player", g["pos"], g["dir"], state="slash", ghost=True, alpha=alpha)
+        for b in getattr(combat, "burst_lines", ()):
+            fade = max(0.0, 1.0 - b["age"] / 0.5)
+            alpha = int(fade * 255)
+            a, end = b["a"], b["b"]
+            d = (end - a).normalized()
+            side = Vec(-d.y, d.x)
+            for offset in (-8, -4, 0, 4, 8):
+                col = WHITE if abs(offset) <= 2 else GOLD if abs(offset) <= 4 else CYAN
+                line(a + side * offset, end + side * offset, col, alpha if abs(offset) <= 4 else alpha // 2)
         for slash in combat.slashes:
             blade = GOLD if slash.style == "direct" and slash.combo_step == 3 else element_color(slash.element, slash.weapon)
             slash_fx = slash.element or ("ice" if slash.weapon == 2 else None)
@@ -600,6 +613,10 @@ class Renderer:
                 circle(pos, 32 + age * 165, FIRE, alpha)
                 circle(pos, 22 + age * 120, FROST, alpha)
                 self.text("융해! +2", pos.x - 42, pos.y + 52 + age * 26, 20, GOLD)
+            if kind == "burst_slash":
+                circle(pos, 50 + age * 260, GOLD, alpha)
+                circle(pos, 35 + age * 190, CYAN, alpha)
+                self.text("잔영 일섬!", pos.x - 52, pos.y + 72 + age * 24, 26, GOLD)
             if kind == "boss_phase2":
                 circle(pos, 40 + age * 210, RED, alpha)
                 circle(pos, 24 + age * 140, GOLD, alpha)
@@ -670,6 +687,15 @@ class Renderer:
         self.text("TRAINING" if game.training else game.stage['title'], 325, 715, 23, WHITE)
         if game.trial:
             self.text("체험", 615, 715, 16, CYAN)
+        # Q 필살기 잔영 게이지 바
+        gauge = getattr(c, "burst_gauge", 0.0)
+        ready_q = gauge >= 100.0
+        rect(555, 668, 180, 14, (22, 36, 48), 240)
+        if gauge > 0:
+            rect(557, 670, 176 * min(1.0, gauge / 100.0), 10, GOLD if ready_q else CYAN, 245)
+        rect(555, 668, 180, 14, GOLD if ready_q else MUTED, 220, filled=False)
+        q_label = "Q 잔영 일섬 READY!" if ready_q else f"Q 잔영 {int(gauge)}%"
+        self.text(q_label, 558, 691, 14, GOLD if ready_q else MUTED)
         if (game.index == 15 or getattr(game, "modern_combat", False)) and c.element:
             self.bank.draw_cell(c.element + "_relic_test", 0, 0, Vec(725, 701), 87, 58)
             self.text("얼음" if c.element == "ice" else "불", 700, 663, 16,

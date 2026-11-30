@@ -351,6 +351,11 @@ def main(argv=None):
                             if aim.length():
                                 game.combat.player.facing = aim.normalized()
                             game.combat.basic_attack()
+                        elif key == pico.SDLK_q:
+                            aim = mouse_pos - game.combat.player.pos
+                            direction = aim.normalized() if aim.length() else game.combat.player.facing
+                            if not game.combat.afterimage_burst(direction):
+                                game.tell(f"잔영 게이지 {int(game.combat.burst_gauge)}% · 100% 시 Q 잔영 일섬 발동", 1.2)
                         elif key in (pico.SDLK_e, pico.SDLK_z):
                             game.pickup_element()
                         elif key == pico.SDLK_g:

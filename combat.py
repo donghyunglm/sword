@@ -50,10 +50,16 @@ class Combat:
         self.parry_count = 0
         self.combo_step = 0
         self.combo_timer = 0.0
+        self.burst_gauge = 0.0
+        self.burst_lines = []
+        self.burst_ghosts = []
         self.counter_left = 0.0
         self.counter_charges = 0
         self.counter_element = None
         self.backstab_ready = False
+
+    def gain_burst(self, amount):
+        self.burst_gauge = min(100.0, self.burst_gauge + amount)
 
     @property
     def counter_active(self):
@@ -276,10 +282,12 @@ class Combat:
                 if chain_boss:
                     slash.boss_hits[enemy.uid] = slash.boss_hits.get(enemy.uid, 0) + 1
                 hits += 1
+                self.gain_burst(14)
                 weak = weak or boss_target
                 self.events.append(("boss_hit" if boss_target else "hit", enemy.pos))
                 if enemy.hp <= 0:
                     dead += 1
+                    self.gain_burst(16)
                     self.events.append(("kill", enemy.pos))
                 elif not boss_target:
                     knock = (enemy.pos - slash.points[0]).normalized() * 14
@@ -338,9 +346,81 @@ class Combat:
         if slash.weapon == 3:
             self.player.cooldown = max(self.player.cooldown, 0.70)
         if hits >= 2 or slash.boosted:
+            self.gain_burst(20)
             self.events.append(("recharge", self.player.pos))
         if hits >= 3:
             self.prism = True
+
+    def afterimage_burst(self, direction=None):
+        """Q 필살기: 잔영 게이지 100% 시 무적 고속 관통 돌진 + 교차 잔영 일섬."""
+        if self.burst_gauge < 100.0 or self.player.hp <= 0 or self.action_lock > 0:
+            return False
+        p = self.player
+        dir_vec = (direction if direction is not None and direction.length() else p.facing).normalized()
+        if not dir_vec.length():
+            dir_vec = Vec(0, 1)
+        self.burst_gauge = 0.0
+        p.facing = dir_vec
+        p.invulnerable = max(p.invulnerable, 0.65)
+        p.cooldown = 0.0
+        p.dash_left = 0.0
+        start = p.pos
+        end, _ = self.arena.move(start, dir_vec * 265, p.radius, False)
+        p.pos = end
+        lines = [(start, end)]
+        side = Vec(-dir_vec.y, dir_vec.x)
+        mid = (start + end) * 0.5
+        # 교차 검기 2줄 + 기존 잔상이 있으면 그 잔상에서도 도착점으로 교차 일섬!
+        lines.append((mid - side * 125 - dir_vec * 55, mid + side * 125 + dir_vec * 55))
+        lines.append((mid + side * 125 - dir_vec * 55, mid - side * 125 + dir_vec * 55))
+        if self.trail:
+            for pt in self.trail.visible_points()[:4]:
+                lines.append((pt, end))
+                self.burst_ghosts.append({"pos": pt, "dir": (end - pt).normalized(), "age": 0.0})
+            self.trail = None
+        for i in range(6):
+            t = i / 5.0
+            self.burst_ghosts.append({"pos": start * (1 - t) + end * t, "dir": dir_vec, "age": 0.0})
+        for a, b in lines:
+            self.burst_lines.append({"a": a, "b": b, "age": 0.0})
+        # 모든 적 탄환 소거 + 경로 위 적·결정 광역 절단
+        self.projectiles.clear()
+        hit_uids = set()
+        for enemy in self.enemies:
+            if enemy.hp <= 0:
+                continue
+            if any(path_hits([a, b], enemy.pos, 74 + enemy.radius) for a, b in lines):
+                hit_uids.add(enemy.uid)
+                if isinstance(enemy, FinalDragon):
+                    if enemy.shield_hp > 0:
+                        enemy.shield_hp = max(0, enemy.shield_hp - 4)
+                        enemy.flash = 0.18
+                        if enemy.shield_hp == 0:
+                            enemy.break_shield()
+                            self.events.append(("shield_break", enemy.pos))
+                        else:
+                            self.events.append(("shield_hit", enemy.pos))
+                    else:
+                        enemy.hp = max(0, enemy.hp - 3)
+                        enemy.flash = 0.2
+                        self.events.append(("boss_hit", enemy.pos))
+                else:
+                    enemy.hp = max(0, enemy.hp - 3)
+                    enemy.flash = 0.2
+                    self.events.append(("hit", enemy.pos))
+                if enemy.hp <= 0:
+                    self.kills += 1
+                    self.events.append(("kill", enemy.pos))
+        for device in self.devices:
+            if device.kind == "crystal" and any(path_hits([a, b], device.pos, 74 + device.radius) for a, b in lines):
+                device.hp = 0
+                self.kills += 1
+                self.events.append(("crystal_break", device.pos))
+        self.devices = [d for d in self.devices if d.hp > 0]
+        self.enemies = [e for e in self.enemies if e.hp > 0]
+        self.max_hits = max(self.max_hits, len(hit_uids))
+        self.events.append(("burst_slash", mid))
+        return True
 
     def update(self, dt, movement=Vec()):
         if self.action_lock > 0:
@@ -359,6 +439,12 @@ class Combat:
         self.combo_timer = max(0, self.combo_timer - dt)
         if self.combo_timer == 0:
             self.combo_step = 0
+        for item in self.burst_lines:
+            item["age"] += dt
+        self.burst_lines = [b for b in self.burst_lines if b["age"] < 0.5]
+        for g in self.burst_ghosts:
+            g["age"] += dt
+        self.burst_ghosts = [g for g in self.burst_ghosts if g["age"] < 0.5]
         self.parry_cooldown = max(0, self.parry_cooldown - dt)
         self.counter_left = max(0, self.counter_left - dt)
         if self.counter_left == 0:
@@ -462,6 +548,7 @@ class Combat:
                 self.element_skill.cooldown = 0
                 self.trail = None
                 self.parry_count += 1
+                self.gain_burst(45)
                 self.events.append(("parry_success", enemy.pos))
                 continue
             if isinstance(enemy, FinalDragon) and enemy.state == "stunned":

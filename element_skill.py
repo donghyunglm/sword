@@ -113,9 +113,11 @@ class ElementSkill:
                         target.slow_left = max(target.slow_left, 2.4)
                     combat.events.append(("element_" + bolt.kind, target.pos))
                     if landed:
+                        combat.gain_burst(10)
                         combat.events.append(("hit", target.pos))
                         if target.hp <= 0:
                             combat.kills += 1
+                            combat.gain_burst(14)
                             combat.events.append(("kill", target.pos))
                 survivors.append(bolt)
             else:
@@ -131,9 +133,11 @@ class ElementSkill:
                     target.slow_left = max(target.slow_left, 2.2)
                 combat.events.append(("element_" + bolt.kind, bolt.pos))
                 if landed or melted:
+                    combat.gain_burst(12 if melted else 10)
                     combat.events.append(("hit", target.pos))
                     if target.hp <= 0:
                         combat.kills += 1
+                        combat.gain_burst(14)
                         combat.events.append(("kill", target.pos))
         self.bolts = survivors
         combat.enemies = [e for e in combat.enemies if e.hp > 0]
