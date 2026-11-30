@@ -277,8 +277,7 @@ def main(argv=None):
                     if key == pico.SDLK_F1:
                         renderer.debug = not renderer.debug
                     if key == pico.SDLK_m:
-                        audio.enabled = not audio.enabled
-                        renderer.audio_enabled = audio.enabled
+                        renderer.audio_enabled = audio.toggle()
                     if game.inventory_open:
                         if key in (pico.SDLK_i, pico.SDLK_ESCAPE, pico.SDLK_TAB): game.toggle_inventory()
                         continue
@@ -387,6 +386,8 @@ def main(argv=None):
                 accumulator -= C.FIXED_DT
             if not args.smoke_test and game.mode == "play" and not game.paused:
                 game.combat.aim_at(mouse_pos)
+            has_boss = bool(game.stage.get("boss")) and any(e.hp > 0 for e in game.combat.enemies)
+            audio.sync_bgm(game.mode, has_boss)
             for event, _ in game.combat.events:
                 audio.play(event)
             game.pointer_pos = mouse_pos
@@ -405,6 +406,8 @@ def main(argv=None):
         return 0
     finally:
         if audio:
+            audio.stop_bgm()
+            audio.music.clear()
             audio.sounds.clear()
         if renderer:
             renderer.close()
