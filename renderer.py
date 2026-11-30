@@ -120,12 +120,12 @@ class Renderer:
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
                         "boss_impact", "boss_breath", "boss_hit", "boss_phase2", "production", "beacon_hit", "boar_stun", "rear_break",
-                        "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
+                        "combo_finish", "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
                 self.shake = 0.18
-            if kind == "chain_hit":
-                self.shake = max(self.shake, 0.06)
+            if kind in ("chain_hit", "combo_finish"):
+                self.shake = max(self.shake, 0.08 if kind == "combo_finish" else 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
             if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2"):
@@ -528,7 +528,7 @@ class Renderer:
             if self.debug:
                 circle(actor.pos, actor.radius, GOLD if is_player else RED, 200)
         for slash in combat.slashes:
-            blade = element_color(slash.element, slash.weapon)
+            blade = GOLD if slash.style == "direct" and slash.combo_step == 3 else element_color(slash.element, slash.weapon)
             slash_fx = slash.element or ("ice" if slash.weapon == 2 else None)
             if slash.style == "chain":
                 for i in range(slash.next_point, len(slash.points)):
@@ -563,6 +563,9 @@ class Renderer:
                 alpha = int(190 * max(0, 1 - slash.age / 0.27))
                 self.actor("player", pos, slash.direction, ghost=True, alpha=alpha)
                 self.arc(pos, slash.radius, slash.direction, slash.age, blade)
+                if slash.style == "direct" and slash.combo_step == 3:
+                    circle(pos, slash.radius * (0.65 + slash.age * 1.4), GOLD, alpha)
+                    circle(pos, slash.radius * (0.45 + slash.age * 1.2), CYAN, alpha // 2)
             for center in (slash.points if slash.style == "dual" else [slash.points[n // 2]]):
                 if slash_fx:
                     circle(center, 27 + slash.age * 80, blade,

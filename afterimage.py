@@ -46,6 +46,7 @@ class Slash:
     style: str = "trail"
     weapon: int = 1
     element: object = None
+    combo_step: int = 1
     next_point: int = 0
     hit_ids: object = None
     pending_links: object = None

@@ -48,6 +48,8 @@ class Combat:
         self.magic_damage = 1
         self.parry_left = self.parry_cooldown = 0.0
         self.parry_count = 0
+        self.combo_step = 0
+        self.combo_timer = 0.0
         self.counter_left = 0.0
         self.counter_charges = 0
         self.counter_element = None
@@ -142,14 +144,22 @@ class Combat:
         return True
 
     def basic_attack(self):
-        """F 전용 직접 검격. 남아 있는 잔영은 좌클릭용으로 보존한다."""
+        """좌클릭/F 직접 검격 3연타 콤보. 남아 있는 잔영은 보존한다."""
         if (self.action_lock > 0 or self.player.hp <= 0 or self.player.dash_left > 0 or self.player.cooldown > 0
                 or any(not s.resolved and s.style == "direct" for s in self.slashes)):
             return False
-        self.slashes.append(Slash([self.player.pos], self.player.facing.normalized(),
-                                  55 + self.player.upgrades["range"] * 7,
-                                  style="direct", weapon=self.player.weapon))
-        self.events.append(("slash", self.player.pos))
+        self.combo_step = (self.combo_step % 3) + 1 if self.combo_timer > 0 else 1
+        self.combo_timer = 0.95
+        step = self.combo_step
+        facing = self.player.facing.normalized()
+        if step == 3 and facing.length():
+            # 3타 피니시는 살짝 앞으로 파고들며 넓은 마무리 참격을 날린다.
+            self.player.pos, _ = self.arena.move(self.player.pos, facing * 18, self.player.radius)
+        radius = (55 if step == 1 else 63 if step == 2 else 86) + self.player.upgrades["range"] * 7
+        self.slashes.append(Slash([self.player.pos], facing, radius,
+                                  boosted=(step == 3), style="direct",
+                                  weapon=self.player.weapon, combo_step=step))
+        self.events.append(("combo_finish" if step == 3 else "slash", self.player.pos))
         return True
 
     def slash(self):
@@ -259,6 +269,9 @@ class Combat:
                 if slash.weapon == 3 and enemy.uid not in slash.hit_ids and not isinstance(enemy, FinalDragon):
                     if boss_target or enemy.kind in ("boar", "sentinel"):
                         enemy.hp -= 1
+                if slash.style == "direct" and slash.combo_step == 3 and enemy.hp > 0:
+                    if not isinstance(enemy, FinalDragon) or enemy.state in ("weak", "stunned"):
+                        enemy.hp -= 1
                 slash.hit_ids.add(enemy.uid)
                 if chain_boss:
                     slash.boss_hits[enemy.uid] = slash.boss_hits.get(enemy.uid, 0) + 1
@@ -343,6 +356,9 @@ class Combat:
         elif self.aim_target is not None and (self.aim_target - p.pos).length():
             p.facing = (self.aim_target - p.pos).normalized()
         p.cooldown = max(0, p.cooldown - dt)
+        self.combo_timer = max(0, self.combo_timer - dt)
+        if self.combo_timer == 0:
+            self.combo_step = 0
         self.parry_cooldown = max(0, self.parry_cooldown - dt)
         self.counter_left = max(0, self.counter_left - dt)
         if self.counter_left == 0:
