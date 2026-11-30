@@ -192,7 +192,7 @@ class Audio:
     def sync_bgm(self, mode, has_boss=False):
         if not self.enabled or not self.music:
             return
-        if mode in ("title", "hub", "forge", "map", "select", "victory"):
+        if mode in ("title", "opening", "ending", "hub", "forge", "map", "select", "victory"):
             desired = "bgm_hub"
         elif mode == "play":
             desired = "bgm_boss" if has_boss else "bgm_battle"

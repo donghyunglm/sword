@@ -3,7 +3,7 @@ import math
 from pathlib import Path
 import time
 import pico2d as p
-from renderer import Renderer, rect, circle, WHITE, INK, GOLD, CYAN, MUTED
+from renderer import Renderer, rect, circle, line, WHITE, INK, GOLD, CYAN, MUTED, FIRE, VIOLET
 from geometry import Vec
 from campaign import HUB_FACILITIES
 from campaign_data import REGIONS
@@ -17,12 +17,21 @@ class CampaignRenderer(Renderer):
     def __init__(self):
         super().__init__()
         self.title_bg = None
+        self.cutscene_images = {}
         root = Path(__file__).resolve().parent / 'assets' / 'images'
         for ext in ('.png', '.jpg'):
             candidate = root / ('title_bg' + ext)
             if candidate.exists():
                 self.title_bg = p.load_image(str(candidate))
                 break
+        for prefix in ('opening', 'ending'):
+            for i in range(1, 5):
+                key = f'{prefix}_{i}'
+                for ext in ('.png', '.jpg'):
+                    candidate = root / (key + ext)
+                    if candidate.exists():
+                        self.cutscene_images[key] = p.load_image(str(candidate))
+                        break
 
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
@@ -69,6 +78,10 @@ class CampaignRenderer(Renderer):
 
     def draw(self, game):
         self._active_game = game
+        if game.mode in ('opening', 'ending') and getattr(game, 'cutscene', None):
+            p.clear_canvas()
+            self.cutscene(game)
+            return
         if game.mode in ('title', 'select'):
             return super().draw(game)
         if game.mode in ('hub', 'forge', 'map'):
@@ -193,6 +206,69 @@ class CampaignRenderer(Renderer):
                 self.shade()
                 self.center('일시 정지 · Enter 계속 · R 재도전 · H 거점 · Q 타이틀', 380, 23)
         if game.inventory_open: self.inventory(game)
+
+    def cutscene(self, game):
+        cs = game.cutscene
+        scene = cs.scene
+        t = self.visual_time
+        custom = self.cutscene_images.get(scene['id'])
+        if custom:
+            custom.draw(560, 440, 1120, 560)
+            rect(0, 200, 1120, 470, INK, 75)
+        else:
+            self.image(scene['bg'], 560, 440, 1120, 560)
+            veil = 135 if scene['mood'] in ('fire', 'afterimage', 'burst') else 110
+            rect(0, 200, 1120, 470, INK, veil)
+            mood = scene['mood']
+            if mood == 'fire':
+                self.actor('dragon', Vec(560, 495 + math.sin(t * 2) * 8), Vec(0, -1), 'approach')
+                for i in range(26):
+                    ex = 60 + (i * 43 + t * 28) % 1000
+                    ey = 215 + (i * 59 + t * 65) % 420
+                    circle(Vec(ex, ey), 3 + (i % 3), FIRE if i % 2 else GOLD, 195, True)
+            elif mood == 'afterimage':
+                for i in range(5):
+                    px = 340 + i * 95
+                    py = 425 + math.sin(t * 2.5 + i * 0.4) * 5
+                    circle(Vec(px, py), 24, CYAN, 50 + i * 25)
+                    self.actor('player', Vec(px, py), Vec(1, 0), 'dash' if i < 4 else 'slash',
+                               ghost=(i < 4), alpha=85 + i * 42)
+                line(Vec(320, 425), Vec(740, 425), CYAN, 190)
+            elif mood == 'map':
+                for i in range(4):
+                    rx = 195 + i * 245
+                    pulse = 28 + 6 * math.sin(t * 4 + i)
+                    circle(Vec(rx, 435), pulse, GOLD if i == 3 else CYAN, 185)
+            elif mood == 'burst':
+                for offset in (-6, -2, 0, 2, 6):
+                    col = WHITE if abs(offset) <= 2 else GOLD if abs(offset) <= 4 else CYAN
+                    line(Vec(220, 310 + offset), Vec(900, 570 + offset), col, 210)
+                    line(Vec(240, 560 + offset), Vec(880, 320 + offset), col, 160)
+                circle(Vec(560, 445), 34 + 6 * math.sin(t * 4), GOLD, 120, True)
+                self.image('dragon_core', 560, 445 + math.sin(t * 3) * 5, 64, 64)
+            elif mood in ('dawn', 'epilogue'):
+                if mood == 'dawn':
+                    self.actor('player', Vec(560, 415), Vec(0, -1), 'idle')
+                for i in range(20):
+                    gx = 80 + (i * 53 + t * 18) % 960
+                    gy = 230 + (i * 71 + t * 24) % 390
+                    circle(Vec(gx, gy), 3, GOLD, 155, True)
+        # 시네마틱 상·하단 레터박스
+        rect(0, 665, 1120, 95, INK, 255)
+        rect(0, 664, 1120, 2, GOLD, 175)
+        rect(0, 0, 1120, 215, INK, 255)
+        rect(0, 215, 1120, 2, GOLD, 175)
+        self.text(scene['title'], 78, 712, 23, GOLD)
+        self.text(f"{cs.index + 1} / {len(cs.scenes)}", 995, 712, 18, MUTED)
+        for i in range(len(cs.scenes)):
+            circle(Vec(930 + i * 16, 714), 4, GOLD if i == cs.index else MUTED, 230, filled=(i <= cs.index))
+        for idx, line_text in enumerate(cs.visible_lines()):
+            if line_text:
+                self.center(line_text, 156 - idx * 42, 20, WHITE if idx == 0 else CYAN if cs.kind == 'ending' and cs.index == len(cs.scenes) - 1 else WHITE)
+        prompt = 'Enter / Space / 클릭 다음  ·  Esc 건너뛰기' if cs.fully_revealed else 'Enter / Space / 클릭 대사 완성  ·  Esc 건너뛰기'
+        self.center(prompt, 44, 16, GOLD if cs.fully_revealed else MUTED)
+        if cs.elapsed < 0.35:
+            rect(0, 0, 1120, 760, INK, int(255 * (1.0 - cs.elapsed / 0.35)))
 
     def forging(self, game):
         elapsed = 5 - game.forge_job['remaining']
