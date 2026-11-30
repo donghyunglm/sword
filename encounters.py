@@ -1,27 +1,34 @@
-"""제안서의 60마리 편성과 방별 동시 등장 상한."""
+"""방별 다중 웨이브 편성과 분산 진입 지점 계산."""
 from geometry import Vec
 
+# 잔상 연쇄 참격(2체 재대시 · 3체 범위 확대)의 쾌감을 살리기 위해
+# 방당 8~12마리(총 102마리), 동시 전투 4~5마리 규모로 2~3웨이브 편성한다.
 GROUPS = {
-    0: (['wolf'] * 2, ['wolf'] * 2),
-    1: (['wolf', 'wolf', 'boar'], ['wolf', 'wolf', 'boar']),
-    3: (['sentinel', 'sentinel', 'mage'], ['sentinel', 'mage']),
-    4: (['sentinel', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage']),
-    5: (['sentinel', 'sentinel', 'mage', 'mage'], ['sentinel', 'sentinel', 'mage']),
-    7: (['wolf', 'wolf', 'sentinel'], ['wolf', 'wolf']),
-    8: (['wolf', 'wolf', 'mage'], ['wolf', 'mage', 'sentinel']),
-    9: (['wolf', 'wolf', 'sentinel', 'mage'], ['wolf', 'sentinel', 'mage']),
-    11: (['sentinel', 'sentinel', 'mage'], ['sentinel', 'mage', 'mage']),
-    12: (['sentinel', 'sentinel', 'mage', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage']),
+    0: (['wolf'] * 4, ['wolf'] * 4),
+    1: (['wolf', 'wolf', 'wolf', 'wolf', 'boar'], ['wolf', 'wolf', 'wolf', 'boar', 'boar']),
+    3: (['wolf', 'wolf', 'sentinel', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage']),
+    4: (['wolf', 'wolf', 'sentinel', 'sentinel', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage', 'mage']),
+    5: (['wolf', 'wolf', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
+    7: (['wolf', 'wolf', 'wolf', 'wolf', 'sentinel'], ['wolf', 'wolf', 'wolf', 'sentinel']),
+    8: (['wolf', 'wolf', 'wolf', 'mage', 'sentinel'], ['wolf', 'wolf', 'mage', 'mage', 'sentinel']),
+    9: (['wolf', 'wolf', 'wolf', 'sentinel'], ['wolf', 'wolf', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
+    11: (['wolf', 'wolf', 'sentinel', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'sentinel', 'mage', 'mage']),
+    12: (['wolf', 'wolf', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
 }
+
+FORMATION_POINTS = (
+    Vec(240, 465), Vec(880, 465), Vec(560, 485),
+    Vec(220, 290), Vec(900, 290), Vec(560, 355),
+)
 
 
 def configure(stages):
     for index, groups in GROUPS.items():
         stage = stages[index]
         original = [Vec(x, y) for _, wave in stage['waves'] for _, x, y in wave]
-        points = original or [Vec(300, 440), Vec(760, 440)]
-        stage['waves'] = [[0, [(kind, points[(j + wave) % len(points)].x,
-                               points[(j + wave) % len(points)].y)
+        points = original + [p for p in FORMATION_POINTS if all(p.distance(o) > 75 for o in original)]
+        stage['waves'] = [[0, [(kind, points[(j + wave * 2) % len(points)].x,
+                               points[(j + wave * 2) % len(points)].y)
                               for j, kind in enumerate(group)]] for wave, group in enumerate(groups)]
         stage['wave_cap'] = max(map(len, groups))
         stage['goal'] = sum(map(len, groups))

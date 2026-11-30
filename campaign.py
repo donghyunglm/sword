@@ -692,14 +692,19 @@ class CampaignGame(LegacyGame):
                 self.pending_wave = []
                 self.wave_index += 1
             return
-        if c.enemies or self.wave_index >= len(self.stage['waves']):
+        if self.wave_index >= len(self.stage['waves']):
             return
-        occupied = []
+        # 첫 무리는 즉시 진입하고, 다음 무리는 남은 적이 1마리 이하일 때 이어서 진입해 전투 템포를 유지한다.
+        if self.wave_index == 0 and c.enemies:
+            return
+        if self.wave_index > 0 and len(c.enemies) > 1:
+            return
+        occupied = [e.pos for e in c.enemies]
         for kind, x, y in self.stage['waves'][self.wave_index][1]:
             pos = spawn_position(c.arena, Vec(x, y), c.player.pos, 20, occupied)
             self.pending_wave.append((kind, pos)); occupied.append(pos)
-        self.wave_wait = .85
-        self.tell(f"적 접근 {self.wave_index + 1}/{len(self.stage['waves'])} · 진입 지점을 확인하세요.", 1.3)
+        self.wave_wait = .55 if self.wave_index == 0 else .65
+        self.tell(f"적 접근 {self.wave_index + 1}/{len(self.stage['waves'])} · 진입 지점을 확인하세요.", 1.2)
 
     def _hazards(self, dt):
         hazard = self.stage.get("hazards")
