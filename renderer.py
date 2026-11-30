@@ -119,19 +119,20 @@ class Renderer:
     def consume(self, events):
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
-                        "boss_impact", "boss_breath", "boss_hit", "boss_phase2", "production", "beacon_hit", "boar_stun", "rear_break",
+                        "fire_blast", "melt_burst", "boss_impact", "boss_breath", "boss_hit", "boss_phase2",
+                        "production", "beacon_hit", "boar_stun", "rear_break",
                         "combo_finish", "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
                 self.shake = 0.18
-            if kind in ("chain_hit", "combo_finish"):
-                self.shake = max(self.shake, 0.08 if kind == "combo_finish" else 0.06)
+            if kind in ("chain_hit", "combo_finish", "fire_blast"):
+                self.shake = max(self.shake, 0.08 if kind != "chain_hit" else 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
-            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2"):
+            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2", "melt_burst"):
                 self.shake = max(self.shake, 0.22 if kind == "boss_phase2" else 0.16)
                 self.impact_flash = max(self.impact_flash, 0.12 if kind == "boss_phase2" else 0.08)
-                self.hitstop = max(self.hitstop, 0.06 if kind == "boss_phase2" else 0.05)
+                self.hitstop = max(self.hitstop, 0.06 if kind == "boss_phase2" else 0.045)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
                 self.impact_flash = 0.13 if kind != "boss_hit" else 0.08
         events.clear()
@@ -592,6 +593,13 @@ class Renderer:
                     self.text("바위 충돌 · 약점 개방!", pos.x - 82, pos.y + 65, 18, GOLD)
                 if kind == "rear_break":
                     self.text("배후 방패 파쇄!", pos.x - 62, pos.y + 68, 18, GOLD)
+            if kind == "fire_blast":
+                circle(pos, 24 + age * 115, FIRE, alpha)
+                circle(pos, 18 + age * 70, GOLD, alpha // 2, True)
+            if kind == "melt_burst":
+                circle(pos, 32 + age * 165, FIRE, alpha)
+                circle(pos, 22 + age * 120, FROST, alpha)
+                self.text("융해! +2", pos.x - 42, pos.y + 52 + age * 26, 20, GOLD)
             if kind == "boss_phase2":
                 circle(pos, 40 + age * 210, RED, alpha)
                 circle(pos, 24 + age * 140, GOLD, alpha)

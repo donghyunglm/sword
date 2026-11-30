@@ -1,6 +1,6 @@
-"""마법사의 느린 구체. 잔영 참격으로 제거할 수 있다."""
+"""마법사의 느린 구체 및 플레이어 원소 투사체(불 화염탄·얼음 관통창)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from geometry import Vec
 
 
@@ -11,6 +11,8 @@ class Projectile:
     lifetime: float = 3.2
     radius: float = 9
     kind: str = "mage"
+    pierce: bool = False
+    hit_ids: set = field(default_factory=set)
 
     def update(self, dt, arena):
         self.pos = self.pos + self.velocity * dt
