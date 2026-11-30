@@ -686,16 +686,16 @@ class Renderer:
         self.text("연습장" if game.training else game.stage['id'], 250, 715, 26, GOLD)
         self.text("TRAINING" if game.training else game.stage['title'], 325, 715, 23, WHITE)
         if game.trial:
-            self.text("체험", 615, 715, 16, CYAN)
-        # Q 필살기 잔영 게이지 바
+            self.text("체험", 495, 715, 16, CYAN)
+        # Q 필살기 잔영 게이지 바 (보스 상태 텍스트·원소 아이콘과 겹치지 않게 상단 중앙 배치)
         gauge = getattr(c, "burst_gauge", 0.0)
         ready_q = gauge >= 100.0
-        rect(555, 668, 180, 14, (22, 36, 48), 240)
+        rect(545, 704, 146, 14, (22, 36, 48), 240)
         if gauge > 0:
-            rect(557, 670, 176 * min(1.0, gauge / 100.0), 10, GOLD if ready_q else CYAN, 245)
-        rect(555, 668, 180, 14, GOLD if ready_q else MUTED, 220, filled=False)
+            rect(547, 706, 142 * min(1.0, gauge / 100.0), 10, GOLD if ready_q else CYAN, 245)
+        rect(545, 704, 146, 14, GOLD if ready_q else MUTED, 220, filled=False)
         q_label = "Q 잔영 일섬 READY!" if ready_q else f"Q 잔영 {int(gauge)}%"
-        self.text(q_label, 558, 691, 14, GOLD if ready_q else MUTED)
+        self.text(q_label, 547, 728, 14, GOLD if ready_q else MUTED)
         if (game.index == 15 or getattr(game, "modern_combat", False)) and c.element:
             self.bank.draw_cell(c.element + "_relic_test", 0, 0, Vec(725, 701), 87, 58)
             self.text("얼음" if c.element == "ice" else "불", 700, 663, 16,
