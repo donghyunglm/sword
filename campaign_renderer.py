@@ -118,8 +118,9 @@ class CampaignRenderer(Renderer):
                 if device.hp > 0:
                     self.text('E 장치 해제', device.pos.x - 42, device.pos.y + 45, 14, CYAN)
             if game.room.ice_wall and not game.room.ice_wall.opened:
-                self.image('obstacle_ice_wall', 560, 470, 100, 240)
-                self.text('불로 녹이기 / 아래로 우회', 465, 610, 14, GOLD)
+                iw = game.room.ice_wall.pos
+                self.image('obstacle_ice_wall', iw.x, iw.y, 92, 185)
+                self.text('불로 녹이기 / 아래로 우회', iw.x - 90, iw.y + 96, 14, GOLD)
             for shelter in game.room.shelters:
                 circle(shelter, 75, CYAN, 80)
                 self.text('쉼터', shelter.x - 18, shelter.y + 45, 14, CYAN)

@@ -55,10 +55,10 @@ STAGES = [
           chests=[chest(360, 260, {"fur_leather_coat": 1, "arrow_bundle": 24}, True)],
           frozen_gate=[560, 455], story="불의 돌로 잔영 불화살을 발사해 얼어붙은 문을 녹이자."),
     stage("3-2", "얼음 계곡", 2, "frozen_land_valley",
-          [("wolf", 400, 355), ("mage", 820, 420), ("sentinel", 675, 325)],
-          start=[120, 470], exit=[990, 470],
-          chests=[chest(680, 300, {"ice_fragment": 2, "arrow_bundle": 24}, True)],
-          walls=[[425, 445, 300, 170], [405, 110, 210, 95]],
+          [("wolf", 340, 345), ("mage", 845, 365), ("sentinel", 685, 295)],
+          start=[130, 345], exit=[985, 365],
+          chests=[chest(680, 295, {"ice_fragment": 2, "arrow_bundle": 24}, True)],
+          walls=[[555, 425, 200, 120], [390, 148, 195, 92]],
           story="얼음 절벽을 돌아 계곡의 결정 조각을 모으자."),
     stage("3-3", "눈보라의 길", 2, "frozen_land_blizzard",
           [("wolf", 315, 270), ("mage", 645, 325), ("sentinel", 815, 455)],
@@ -89,8 +89,6 @@ STAGES = [
 
 from encounters import configure
 configure(STAGES)
-# 중앙 얼음 장벽은 녹이면 직진, 화살이 없으면 아래로 우회할 수 있다.
-STAGES[8]['walls'] = [[405, 110, 210, 95]]
 
 
 class CampaignArena(Arena):

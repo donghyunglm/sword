@@ -11,10 +11,10 @@ class RoomMechanics:
         self.shelters = [Vec(315, 270), Vec(645, 325)] if game.index == 9 else []
         self.blizzard = False
         if game.index == 8:
-            self.ice_wall = FrozenGate(Vec(560, 470), game.combat.arena, '3-2:shortcut' in game.collected)
+            self.ice_wall = FrozenGate(Vec(505, 445), game.combat.arena, '3-2:shortcut' in game.collected)
             if not self.ice_wall.opened:
                 game.combat.arena.walls.remove(self.ice_wall.wall)
-                self.ice_wall.wall = Rect(520, 350, 80, 240)
+                self.ice_wall.wall = Rect(470, 365, 70, 175)
                 game.combat.arena.walls.append(self.ice_wall.wall)
             game.combat.shot_targets.append(self.ice_wall)
         if game.index == 5:
