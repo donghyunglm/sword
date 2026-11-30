@@ -8,7 +8,7 @@ class RoomMechanics:
         self.controls = []
         self.flames = []
         self.ice_wall = None
-        self.shelters = [Vec(315, 390), Vec(690, 445)] if game.index == 9 else []
+        self.shelters = [Vec(315, 270), Vec(645, 325)] if game.index == 9 else []
         self.blizzard = False
         if game.index == 8:
             self.ice_wall = FrozenGate(Vec(560, 470), game.combat.arena, '3-2:shortcut' in game.collected)
