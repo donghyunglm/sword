@@ -655,6 +655,8 @@ class CampaignGame(LegacyGame):
             c.spawn("wolf", Vec(300, 480))
         self._hazards(dt)
         if c.player.hp <= 0:
+            self.pickup = None
+            c.action_lock = 0
             self.mode = "defeat"
             return
         required = all(not box["required"] or box["id"] in self.collected for box in self.chests)

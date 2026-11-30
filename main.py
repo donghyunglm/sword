@@ -245,7 +245,7 @@ def main(argv=None):
                             if 0 <= row < 5 and abs(mouse_pos.y - (500 - row * 70)) <= 29:
                                 game.select_item(row)
                         continue
-                    if game.paused:
+                    if game.paused or game.pickup:
                         continue
                     if event.button == 1 and 575 <= mouse_pos.y <= 641 and 35 <= mouse_pos.x < 325:
                         game.select_item(int((mouse_pos.x - 35) // 58))
@@ -332,6 +332,8 @@ def main(argv=None):
                                 game.exit_to_title()
                             elif key == pico.SDLK_r:
                                 game.retry()
+                        elif game.pickup:
+                            continue
                         elif key == pico.SDLK_SPACE:
                             # 같은 프레임에서 방향키와 대시를 누른 경우도 마지막 입력을 반영.
                             direction = movement(pressed, pico)

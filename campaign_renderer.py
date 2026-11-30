@@ -34,7 +34,7 @@ class CampaignRenderer(Renderer):
     def floor(self, game):
         rect(0, 0, 1120, 760, INK)
         self.image(game.stage['background'], 560, 366, 1040, 516)
-        self.image('door', *game.stage['exit'], 76, 88)
+        self.bank.draw_cell('door', 2 if game.gate_open else 0, 0, Vec(*game.stage['exit']), 76, 88)
 
     def hud(self, game):
         # 기존 하트·아이템 슬롯·쿨타임·패링·반격 HUD를 그대로 사용한다.
