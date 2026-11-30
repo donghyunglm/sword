@@ -18,8 +18,8 @@ class RoomMechanics:
                 game.combat.arena.walls.append(self.ice_wall.wall)
             game.combat.shot_targets.append(self.ice_wall)
         if game.index == 5:
-            for i, (control, vent) in enumerate(((Vec(320, 300), Vec(430, 350)),
-                                                (Vec(830, 450), Vec(710, 430)))):
+            for i, (control, vent) in enumerate(((Vec(305, 330), Vec(445, 380)),
+                                                (Vec(795, 445), Vec(635, 295)))):
                 marker = f'2-3:vent:{i}'
                 if marker not in game.collected:
                     device = game.combat.spawn_device('terminal', control)
