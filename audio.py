@@ -16,6 +16,7 @@ class Audio:
                  "shield_break": (1200, 140, 0.24), "shield_hit": (1000, 650, 0.07),
                  "backstab": (900, 90, 0.16),
                  "forge_hit": (1800, 450, 0.08),
+                 "chest_open": (180, 360, 0.13), "pickup": (700, 1300, 0.12),
                  "chain_hit": (720, 420, 0.055),
                  "production": (160, 360, 0.16),
                  "beacon_hit": (210, 90, 0.14),

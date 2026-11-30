@@ -9,11 +9,15 @@ from campaign_data import REGIONS
 from items import RECIPES, ITEMS, name
 from quickbar import slot_at, entry_position
 from interactions import FORGE_DROP_POS, FORGE_HIT_POS, forge_spark_age
+from loot import visible, landed, display_position
 
 
 class CampaignRenderer(Renderer):
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
+        if game and kind == 'player' and not ghost and game.pickup and pos == game.combat.player.pos:
+            if self.bank.draw('hero_pickup', pos, game.pickup['age'], direction):
+                return
         if game and kind == 'player' and not ghost and game.forge_job and pos == game.combat.player.pos:
             if self.bank.draw('hero_forge', pos, 5 - game.forge_job['remaining']):
                 return
@@ -78,10 +82,18 @@ class CampaignRenderer(Renderer):
         else:
             self.floor(game)
             for box in game.chests:
-                key = ('jewel' if box.get('jewel') else 'supply') + '_chest_'
-                self.image(key + ('open' if box['id'] in game.opened else 'closed'), *box['pos'], 70, 65)
+                key = ('jewel' if box.get('jewel') else 'supply') + '_opening'
+                self.bank.draw(key, Vec(*box['pos']), game.chest_ages.get(box['id'], 0))
             for drop in game.drops:
-                self.image(next(iter(drop['loot']), 'dragon_core'), drop['pos'].x, drop['pos'].y, 65, 65)
+                if not visible(drop):
+                    continue
+                pos = display_position(drop)
+                circle(drop['pos'] + Vec(0, -8), 11, INK, 110, True)
+                self.image(next(iter(drop['loot']), 'dragon_core'), pos.x, pos.y, 42, 42)
+                key, count = next(iter(drop['loot'].items()))
+                if count > 1: self.text('×' + str(count), pos.x + 12, pos.y - 14, 14, GOLD)
+                if not game.pickup and landed(drop) and drop['pos'].distance(game.combat.player.pos) < 70:
+                    self.text('E ' + name(key), pos.x - 35, pos.y + 33, 14, GOLD)
             if game.frozen_gate:
                 self.image('thawed_gate' if game.frozen_gate.opened else 'frozen_gate', game.frozen_gate.pos.x, game.frozen_gate.pos.y, 140, 100)
             self.scene(game)

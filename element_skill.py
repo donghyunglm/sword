@@ -12,7 +12,7 @@ class ElementSkill:
 
     def cast(self, combat, direction, target=None):
         bonus = combat.counter_active
-        if (not combat.skill_element or not combat.trail or combat.player.dash_left
+        if (combat.action_lock > 0 or not combat.skill_element or not combat.trail or combat.player.dash_left
                 or (self.cooldown > 0 and not bonus) or (self.pending and not bonus) or combat.player.hp <= 0):
             return False
         points = combat.trail.visible_points()

@@ -83,6 +83,7 @@ class CampaignTests(unittest.TestCase):
         self.assertNotIn(recipe['result'], game.bag)
         self.assertFalse(game.craft())
         self.assertTrue(game.interact())
+        game.update(.5)
         self.assertEqual(game.bag[recipe['result']], 1)
         self.assertIsNone(game.forge_drop)
         for key in recipe['cost']:

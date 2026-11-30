@@ -41,6 +41,7 @@ class Combat:
         self.element_skill = ElementSkill()
         self.aim_target = None
         self.movement_facing = False
+        self.action_lock = 0.0
         self.dash_direction = None
         self.arrows = None  # 기존 전투 테스트는 무제한, 새 모험은 화살 수량을 설정한다.
         self.shot_targets = []
@@ -70,7 +71,7 @@ class Combat:
 
     def parry(self):
         if (not any(isinstance(e, FinalDragon) for e in self.enemies) or self.player.hp <= 0
-                or self.player.dash_left or self.parry_cooldown > 0):
+                or self.player.dash_left or self.parry_cooldown > 0 or self.action_lock > 0):
             return False
         self.parry_left, self.parry_cooldown = FinalDragon.PARRY_WINDOW, 0.75
         self.events.append(("parry_ready", self.player.pos))
@@ -95,7 +96,7 @@ class Combat:
     @property
     def ready(self):
         p = self.player
-        return (p.hp > 0 and not p.dash_left and (p.cooldown <= 0 or self.counter_active)
+        return (p.hp > 0 and not p.dash_left and self.action_lock <= 0 and (p.cooldown <= 0 or self.counter_active)
                 and (self.echo_pos is None if self.dual_mode else self.trail is None)
                 and not any(not s.resolved for s in self.slashes))
 
@@ -131,7 +132,7 @@ class Combat:
 
     def basic_attack(self):
         """F 전용 직접 검격. 남아 있는 잔영은 좌클릭용으로 보존한다."""
-        if (self.player.hp <= 0 or self.player.dash_left > 0 or self.player.cooldown > 0
+        if (self.action_lock > 0 or self.player.hp <= 0 or self.player.dash_left > 0 or self.player.cooldown > 0
                 or any(not s.resolved and s.style == "direct" for s in self.slashes)):
             return False
         self.slashes.append(Slash([self.player.pos], self.player.facing.normalized(),
@@ -141,6 +142,8 @@ class Combat:
         return True
 
     def slash(self):
+        if self.action_lock > 0:
+            return False
         if self.auto_echo or self.element or self.counter_left > 0:
             return self.basic_attack()
         if self.dual_mode:
@@ -312,6 +315,9 @@ class Combat:
             self.prism = True
 
     def update(self, dt, movement=Vec()):
+        if self.action_lock > 0:
+            movement = Vec()
+        self.action_lock = max(0, self.action_lock - dt)
         self.elapsed += dt
         p = self.player
         if self.movement_facing:

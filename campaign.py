@@ -14,6 +14,7 @@ from enemy import Enemy
 from items import ITEMS, RECIPES, GEAR, name
 from quickbar import DEFAULT_SLOTS, LEGACY_SLOTS, ASSIGNABLE
 from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hit_count
+from loot import OPEN_DELAY, PICKUP_TIME, PICKUP_CONTACT, landed, landing_position
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
@@ -42,6 +43,8 @@ class CampaignGame(LegacyGame):
         self.forge_drop = None
         self.forge_inputs = {}
         self.forge_last_click = None
+        self.pickup = None
+        self.chest_ages = {}
 
     def snapshot(self, phase=None):
         phase = phase or self.mode
@@ -132,9 +135,14 @@ class CampaignGame(LegacyGame):
         self.transit_progress, self.transit_x = 0, 560
         self.chests = [dict(c, id=f"{data['id']}:chest:{i}") for i, c in enumerate(data["chests"])]
         self.drops, self.corpses, self.element_drops = [], [], []
+        self.pickup = None
+        self.chest_ages = {box['id']: .6 for box in self.chests if box['id'] in self.opened}
+        for box in self.chests:
+            if box['id'] in self.opened:
+                self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), restored=True)
         self._boss = None
         boss = data.get("boss")
-        if boss:
+        if boss and data['id'] + ':defeated' not in self.collected and data['id'] + ':boss' not in self.collected:
             pos = Vec(*data.get("boss_pos", [560, 460]))
             if boss == "final_dragon":
                 enemy = FinalDragon(1, pos)
@@ -147,6 +155,9 @@ class CampaignGame(LegacyGame):
             self.combat.uid = 1
             self.combat.enemies.append(enemy)
             self._boss = enemy
+        elif boss:
+            self.spawn_loot(data.get('boss_loot', {}), data['id'] + ':boss',
+                            Vec(*data.get('boss_pos', [560, 460])), restored=True)
         self.frozen_gate = None
         if data.get("frozen_gate"):
             self.frozen_gate = FrozenGate(Vec(*data["frozen_gate"]), self.combat.arena,
@@ -246,6 +257,8 @@ class CampaignGame(LegacyGame):
         return True
 
     def toggle_inventory(self):
+        if self.pickup:
+            return
         if self.mode not in ("play", "hub") or (self.paused and not self.inventory_open):
             return
         self.inventory_open = not self.inventory_open
@@ -282,6 +295,8 @@ class CampaignGame(LegacyGame):
         self.refund_forge_inputs()
         self.mode, self.paused, self.inventory_open, self.in_hub = "hub", False, False, True
         c = self.combat
+        self.pickup = None
+        c.action_lock = 0
         c.aim_target = None
         c.player.facing = Vec(0, -1)
         c.player.environment_speed = 1
@@ -302,6 +317,8 @@ class CampaignGame(LegacyGame):
         self.persist("hub")
 
     def open_facility(self, facility, require_near=True):
+        if self.pickup:
+            return False
         if self.forge_job:
             self.tell("제작이 끝날 때까지 잠시 기다려 주세요.")
             return False
@@ -322,41 +339,82 @@ class CampaignGame(LegacyGame):
         return True
 
     def interact(self):
-        if self.paused:
+        if self.paused or self.pickup or self.forge_job or self.combat.player.dash_left:
             return False
         if self.mode == "hub":
             if self.forge_drop and self.combat.player.pos.distance(FORGE_DROP_POS) < 85:
-                result = self.forge_drop
-                self.forge_drop = None
-                self.give({result: 1}, 'forge:' + result)
-                element = result.removesuffix('_stone')
-                if element not in self.owned_elements:
-                    self.owned_elements.append(element)
-                self.combat.element = element
-                self.tell(name(result) + " 획득! I에서 숫자 슬롯에 등록할 수 있습니다.", 5)
-                self.persist('hub')
-                return True
+                return self.begin_pickup({'id': 'forge:' + self.forge_drop, 'pos': FORGE_DROP_POS,
+                                          'loot': {self.forge_drop: 1}, 'forge': True})
             facility = min(HUB_FACILITIES, key=lambda f: self.combat.player.pos.distance(f[1]))
             return self.open_facility(facility[0])
         if self.mode != "play":
             return False
         pos = self.combat.player.pos
-        nearby_drop = next((d for d in self.drops if pos.distance(d["pos"]) < 70), None)
+        nearby_drop = next((d for d in sorted(self.drops, key=lambda d: pos.distance(d['pos']))
+                            if landed(d) and pos.distance(d['pos']) < 70), None)
         if nearby_drop:
-            self.give(nearby_drop["loot"], nearby_drop["id"])
-            self.drops.remove(nearby_drop)
-            self.persist("play")
-            return True
+            return self.begin_pickup(nearby_drop)
         box = next((c for c in self.chests if c["id"] not in self.opened and pos.distance(Vec(*c["pos"])) < 90), None)
         if box:
             self.opened.add(box["id"])
-            self.give(box["loot"], box["id"])
+            self.chest_ages[box['id']] = 0
+            self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), delay=OPEN_DELAY)
+            self.gate_open = False
+            self.combat.events.append(('chest_open', Vec(*box['pos'])))
+            self.tell('상자가 열렸습니다. 떨어진 아이템 가까이에서 E로 주우세요.', 4)
             self.persist("play")
             return True
         if self.gate_open and pos.distance(Vec(*self.stage["exit"])) < 80:
             return self.enter_gate()
         self.tell("가까운 상자와 보스 전리품을 E로 획득할 수 있습니다.")
         return False
+
+    def spawn_loot(self, loot, group, origin, delay=0, restored=False):
+        if group in self.collected:
+            return
+        for index, (key, count) in enumerate(loot.items()):
+            uid = group + ':' + key
+            if uid in self.collected or any(d['id'] == uid for d in self.drops):
+                continue
+            self.drops.append(dict(id=uid, group=group, keys=list(loot), loot={key: count},
+                                   origin=origin, pos=landing_position(self.combat.arena, origin, index, len(loot)),
+                                   age=1.0 if restored else 0.0, delay=delay))
+
+    def begin_pickup(self, drop):
+        if self.pickup:
+            return False
+        direction = drop['pos'] - self.combat.player.pos
+        if direction.length():
+            self.combat.player.facing = direction.normalized()
+        self.combat.player.moving = False
+        self.combat.action_lock = PICKUP_TIME
+        self.pickup = dict(drop=drop, age=0, awarded=False)
+        return True
+
+    def update_pickup(self, dt):
+        if not self.pickup:
+            return
+        action = self.pickup
+        action['age'] += dt
+        if not action['awarded'] and action['age'] >= PICKUP_CONTACT:
+            drop = action['drop']
+            self.give(drop['loot'], drop['id'])
+            action['awarded'] = True
+            if drop.get('forge'):
+                result = self.forge_drop
+                self.forge_drop = None
+                element = result.removesuffix('_stone')
+                if element not in self.owned_elements:
+                    self.owned_elements.append(element)
+                self.combat.element = element
+            else:
+                self.drops.remove(drop)
+                if all(drop['group'] + ':' + key in self.collected for key in drop['keys']):
+                    self.collected.add(drop['group'])
+            self.combat.events.append(('pickup', drop['pos']))
+            self.persist()
+        if action['age'] >= PICKUP_TIME:
+            self.pickup = None
 
     def pickup_element(self):
         return self.interact()
@@ -464,7 +522,7 @@ class CampaignGame(LegacyGame):
         return True
 
     def enter_gate(self):
-        if self.mode != "play" or not self.gate_open or self.training:
+        if self.mode != "play" or not self.gate_open or self.training or self.pickup:
             return False
         if self.index not in self.cleared:
             self.cleared.append(self.index)
@@ -524,6 +582,12 @@ class CampaignGame(LegacyGame):
     def update(self, dt, movement=Vec()):
         if self.paused:
             return
+        for box_id in self.chest_ages:
+            self.chest_ages[box_id] += dt
+        for drop in self.drops:
+            drop['age'] = drop.get('age', 1) + dt
+        was_picking = self.pickup is not None
+        self.update_pickup(dt)
         self.toast_left = max(0, self.toast_left - dt)
         self.forge_flash = max(0, self.forge_flash - dt)
         if self.mode == "transit":
@@ -533,6 +597,10 @@ class CampaignGame(LegacyGame):
             return
         if self.mode == "hub":
             p = self.combat.player
+            if was_picking:
+                self.combat.action_lock = max(0, self.combat.action_lock - dt)
+                p.moving = False
+                return
             if self.forge_job:
                 before = 5 - self.forge_job['remaining']
                 self.forge_job['remaining'] = max(0, self.forge_job['remaining'] - dt)
@@ -570,9 +638,11 @@ class CampaignGame(LegacyGame):
             self.corpses.append([self._boss, 0])
             reward_id = self.stage["id"] + ":boss"
             if reward_id not in self.collected:
-                self.drops.append({"id": reward_id, "pos": self._boss.pos, "loot": self.stage.get("boss_loot", {})})
+                self.collected.add(self.stage['id'] + ':defeated')
+                self.spawn_loot(self.stage.get('boss_loot', {}), reward_id, self._boss.pos)
                 self.tell("보스 전리품을 E로 회수하세요.", 5)
             self._boss = None
+            self.persist('play')
         if self.frozen_gate and self.frozen_gate.opened and self.stage["id"] + ":gate" not in self.collected:
             self.collected.add(self.stage["id"] + ":gate")
             self.tell("불화살로 얼음문이 녹았습니다!", 4)
@@ -587,7 +657,7 @@ class CampaignGame(LegacyGame):
         if c.player.hp <= 0:
             self.mode = "defeat"
             return
-        required = all(not box["required"] or box["id"] in self.opened for box in self.chests)
+        required = all(not box["required"] or box["id"] in self.collected for box in self.chests)
         melted = not self.frozen_gate or self.frozen_gate.opened
         if not self.training and not c.enemies and self.wave_index == len(self.stage["waves"]) and required and melted and not self.drops:
             if not self.gate_open:
