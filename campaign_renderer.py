@@ -46,6 +46,17 @@ class CampaignRenderer(Renderer):
     def image(self, key, x, y, w, h):
         return self.bank.draw_cell(key, 0, 0, Vec(x, y), w, h)
 
+    def pill(self, message, cx, cy, size=16, color=WHITE, border=None, bg=(18, 20, 26), alpha=175, pad_x=12, pad_y=6):
+        from ctypes import byref, c_int
+        w, h = c_int(), c_int()
+        p.TTF_SizeUTF8(self.fonts[size].font, str(message).encode("utf-8"), byref(w), byref(h))
+        bw, bh = w.value + pad_x * 2, h.value + pad_y * 2
+        bx, by = int(cx - bw / 2), int(cy - bh / 2)
+        rect(bx, by, bw, bh, bg, alpha)
+        if border:
+            rect(bx, by, bw, bh, border, min(230, alpha + 45), filled=False)
+        self.text(message, int(cx - w.value / 2), int(cy), size, color)
+
     def title(self, game):
         if self.title_bg:
             self.title_bg.draw(560, 380, 1120, 760)
@@ -89,7 +100,13 @@ class CampaignRenderer(Renderer):
             self.image('hub_room', 560, 380, 1120, 760)
             self.image('hub_forge', 265, 465, 170, 160)
             self.image('hub_storage_open' if game.storage_open else 'hub_storage_closed', 850, 355, 120, 105)
-            self.image('hub_exit', 560, 112, 120, 92)
+            self.image('hub_exit', 560, 104, 120, 92)
+            nearest_key = None
+            if game.mode == 'hub' and not game.forge_job and not game.pickup:
+                closest = min(HUB_FACILITIES, key=lambda f: game.combat.player.pos.distance(f[1]))
+                if game.combat.player.pos.distance(closest[1]) <= 145:
+                    nearest_key = closest[0]
+                    circle(closest[1], 56 + 4 * math.sin(self.visual_time * 5), GOLD, 130)
             self.actor('player', game.combat.player.pos, game.combat.player.facing,
                        'walk' if game.combat.player.moving else 'idle')
             if game.forge_job: self.forging(game)
@@ -97,19 +114,28 @@ class CampaignRenderer(Renderer):
                 pos = FORGE_DROP_POS
                 circle(pos, 24, GOLD, 70, True)
                 self.image(game.forge_drop, pos.x, pos.y + 5 + math.sin(self.visual_time * 3) * 3, 48, 48)
-                self.text('E ' + name(game.forge_drop), pos.x - 35, pos.y - 35, 16, GOLD)
+                self.pill('E · ' + name(game.forge_drop), pos.x, pos.y - 36, 14, GOLD, GOLD, alpha=190)
             rect(0, 670, 1120, 90, INK, 225)
             self.center('여정의 거점', 720, 32, GOLD)
             if game.mode == 'hub':
+                label_y = {'forge': 556, 'storage': 420, 'map': 168}
+                action_text = {'forge': 'E · 대장간 열기', 'storage': 'E · 보관함 열기', 'map': 'E · 월드맵 출발'}
                 for key, pos, label in HUB_FACILITIES:
-                    ly = pos.y + 64 if key == 'map' else pos.y - 72
-                    rect(pos.x - 74, ly - 12, 148, 28, INK, 190)
-                    self.text(label + ' · E / 클릭', pos.x - 65, ly, 18, GOLD)
+                    active = key == nearest_key
+                    bob = math.sin(self.visual_time * 5) * 2.5 if active else 0
+                    self.pill(action_text[key] if active else label,
+                              pos.x, label_y[key] + bob,
+                              size=16 if active else 14,
+                              color=GOLD if active else WHITE,
+                              border=GOLD if active else (110, 96, 74),
+                              bg=(26, 20, 16),
+                              alpha=215 if active else 150,
+                              pad_x=13 if active else 10,
+                              pad_y=5 if active else 4)
                 rect(0, 14, 1120, 44, INK, 185)
                 self.center('WASD 이동 · 시설 가까이에서 E 또는 클릭 · I 인벤토리', 36, 18)
                 if game.toast_left > 0:
-                    rect(130, 618, 860, 38, INK, 215)
-                    self.center(game.toast, 637, 16, GOLD)
+                    self.pill(game.toast, 560, 636, 16, GOLD, (130, 110, 75), INK, 215, pad_x=22, pad_y=8)
             if game.mode == 'forge': self.forge(game)
             if game.mode == 'map': self.world_map(game)
         elif game.mode == 'transit':
