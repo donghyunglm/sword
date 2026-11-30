@@ -105,6 +105,12 @@ class CampaignRenderer(Renderer):
             if game.frozen_gate:
                 self.image('thawed_gate' if game.frozen_gate.opened else 'frozen_gate', game.frozen_gate.pos.x, game.frozen_gate.pos.y, 140, 100)
             self.scene(game)
+            for vent, active in game.room.flames:
+                circle(vent, 65, (255, 105, 45) if active else GOLD, 90 if active else 160, active)
+                self.text('화염' if active else '점화 예고', vent.x - 30, vent.y + 72, 14, GOLD)
+            for _, device, _ in game.room.controls:
+                if device.hp > 0:
+                    self.text('E 장치 해제', device.pos.x - 42, device.pos.y + 45, 14, CYAN)
             for kind, pos in getattr(game, 'pending_wave', []):
                 circle(pos, 28, GOLD, 180)
                 self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)

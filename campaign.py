@@ -16,6 +16,7 @@ from quickbar import DEFAULT_SLOTS, LEGACY_SLOTS, ASSIGNABLE
 from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hit_count
 from loot import OPEN_DELAY, PICKUP_TIME, PICKUP_CONTACT, landed, landing_position
 from encounters import spawn_position
+from room_mechanics import RoomMechanics
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
@@ -127,13 +128,20 @@ class CampaignGame(LegacyGame):
         self.combat.element = previous_element if previous_element in self.owned_elements else None
         self.combat.magic_damage = 2
         self.combat.arrows = self.bag.get("arrow_bundle", 0)
+        self.room = RoomMechanics(self)
+        self.hazard_period = 4.5
+        if index == 5:
+            self.stage['hazards'] = None
+        if index == 6:
+            self.stage['hazards'] = 'fire'
+            self.hazard_period += sum(f'2-3:vent:{i}' in self.collected for i in range(2)) * 1.5
         self._apply_gear()
         self.mode, self.paused, self.inventory_open, self.storage_open, self.in_hub = "play", False, False, False, False
         self.wave_index, self.gate_open = 0, False
         self.pending_wave, self.wave_wait = [], 0.0
         self.goal, self.banner_left = data["goal"], 5
         self.toast, self.toast_left = data.get("story", ""), 5
-        self.hazard_timer, self.hazard_active, self.hazard_marker = 4.5, 0, None
+        self.hazard_timer, self.hazard_active, self.hazard_marker = self.hazard_period, 0, None
         self.transit_progress, self.transit_x = 0, 560
         self.chests = [dict(c, id=f"{data['id']}:chest:{i}") for i, c in enumerate(data["chests"])]
         self.drops, self.corpses, self.element_drops = [], [], []
@@ -314,7 +322,7 @@ class CampaignGame(LegacyGame):
                          Rect(460, 565, 145, 70), Rect(995, 300, 70, 210), Rect(805, 575, 245, 75)])
         c.arena.bounds = Rect(75, 90, 980, 565)
         self.corpses = []
-        if 'presentation:forge_materials' not in self.collected:
+        if self.trial and 'presentation:forge_materials' not in self.collected:
             self.give({'ember_fragment': 3, 'flame_core': 1}, 'presentation:forge_materials')
         self.persist("hub")
 
@@ -351,6 +359,8 @@ class CampaignGame(LegacyGame):
             return self.open_facility(facility[0])
         if self.mode != "play":
             return False
+        if self.room.interact(self):
+            return True
         pos = self.combat.player.pos
         nearby_drop = next((d for d in sorted(self.drops, key=lambda d: pos.distance(d['pos']))
                             if landed(d) and pos.distance(d['pos']) < 70), None)
@@ -632,6 +642,7 @@ class CampaignGame(LegacyGame):
         if self._boss and type(self._boss) is FinalDragon:
             self._boss.elements = ["soul"] + self.owned_elements
         c.update(dt, movement)
+        self.room.update(self, dt)
         self.bag["arrow_bundle"] = c.arrows
         for corpse in self.corpses:
             corpse[1] += dt
@@ -695,7 +706,7 @@ class CampaignGame(LegacyGame):
         if self.hazard_marker is None and self.hazard_timer <= 0:
             self.hazard_marker, self.hazard_timer = self.combat.player.pos, 0.9
         elif self.hazard_marker is not None and self.hazard_timer <= 0:
-            self.hazard_active, self.hazard_timer = 0.3, 4.5
+            self.hazard_active, self.hazard_timer = 0.3, self.hazard_period
         if self.hazard_active > 0:
             self.hazard_active = max(0, self.hazard_active - dt)
             resistant = "heatproof_gloves" in self.equipped if hazard == "fire" else "magic_resist_amulet" in self.equipped
