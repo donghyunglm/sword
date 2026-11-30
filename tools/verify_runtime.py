@@ -24,21 +24,23 @@ def run():
 
     schedule = {
         0: [(p.SDL_KEYDOWN, p.SDLK_RETURN)],
-        1: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_s)],
-        28: [(p.SDL_KEYUP, p.SDLK_s), (p.SDL_KEYDOWN, p.SDLK_e)],
-        29: [(p.SDL_KEYUP, p.SDLK_e)],
-        32: [(p.SDL_KEYDOWN, p.SDLK_RETURN)],
-        33: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_w)],
-        36: [(p.SDL_KEYDOWN, p.SDLK_SPACE)],
-        37: [(p.SDL_KEYUP, p.SDLK_SPACE)],
-        50: [(p.SDL_KEYUP, p.SDLK_w)],
-        54: [(p.SDL_KEYDOWN, p.SDLK_f)],
-        55: [(p.SDL_KEYUP, p.SDLK_f)],
-        62: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
-        63: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
-        76: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
-        77: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
-        92: [(p.SDL_QUIT, None)],
+        1: [(p.SDL_KEYUP, p.SDLK_RETURN)],
+        4: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
+        5: [(p.SDL_KEYUP, p.SDLK_ESCAPE), (p.SDL_KEYDOWN, p.SDLK_s)],
+        32: [(p.SDL_KEYUP, p.SDLK_s), (p.SDL_KEYDOWN, p.SDLK_e)],
+        33: [(p.SDL_KEYUP, p.SDLK_e)],
+        36: [(p.SDL_KEYDOWN, p.SDLK_RETURN)],
+        37: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_w)],
+        40: [(p.SDL_KEYDOWN, p.SDLK_SPACE)],
+        41: [(p.SDL_KEYUP, p.SDLK_SPACE)],
+        54: [(p.SDL_KEYUP, p.SDLK_w)],
+        58: [(p.SDL_KEYDOWN, p.SDLK_f)],
+        59: [(p.SDL_KEYUP, p.SDLK_f)],
+        66: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
+        67: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
+        80: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
+        81: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
+        96: [(p.SDL_QUIT, None)],
     }
     frame, clock = 0, 0.0
 
@@ -69,16 +71,17 @@ def run():
     finally:
         p.get_events, main.Game = original_events, original_game
         main.time.perf_counter, sdl2.SDL_GetWindowFlags = original_clock, original_focus
-    assert snapshots[5][5] == "hub", "Enter 입력으로 거점에 진입하지 못했습니다."
-    assert snapshots[30][5] == "map", "거점 출구 E 입력으로 월드맵이 열리지 않았습니다."
-    assert snapshots[35][5] == "play", "월드맵 Enter 입력으로 1-1에 진입하지 못했습니다."
-    assert snapshots[48][2], "Space 입력으로 잔영이 생성되지 않았습니다."
-    assert snapshots[57][3] > 0, "F 입력으로 검격 연출이 생성되지 않았습니다."
-    assert snapshots[64][4] and snapshots[74][4], "일시정지에 실패했습니다."
-    assert snapshots[64][0] == snapshots[74][0], "일시정지 중 게임 시간이 진행했습니다."
-    assert snapshots[85][0] > snapshots[78][0], "계속하기 후 게임 시간이 진행하지 않았습니다."
-    assert snapshots[48][1].y > snapshots[35][1].y, "이동/대시로 좌표가 변하지 않았습니다."
-    print("RUNTIME OK: 타이틀 / 거점 / 월드맵 / 이동 / Space 잔영 / F 검격 / 일시정지 / 계속하기 / 종료")
+    assert snapshots[2][5] == "opening", "Enter 입력으로 오프닝 컷신에 진입하지 못했습니다."
+    assert snapshots[8][5] == "hub", "오프닝 Esc 건너뛰기로 거점에 진입하지 못했습니다."
+    assert snapshots[34][5] == "map", "거점 출구 E 입력으로 월드맵이 열리지 않았습니다."
+    assert snapshots[39][5] == "play", "월드맵 Enter 입력으로 1-1에 진입하지 못했습니다."
+    assert snapshots[52][2], "Space 입력으로 잔영이 생성되지 않았습니다."
+    assert snapshots[61][3] > 0, "F 입력으로 검격 연출이 생성되지 않았습니다."
+    assert snapshots[68][4] and snapshots[78][4], "일시정지에 실패했습니다."
+    assert snapshots[68][0] == snapshots[78][0], "일시정지 중 게임 시간이 진행했습니다."
+    assert snapshots[89][0] > snapshots[82][0], "계속하기 후 게임 시간이 진행하지 않았습니다."
+    assert snapshots[52][1].y > snapshots[39][1].y, "이동/대시로 좌표가 변하지 않았습니다."
+    print("RUNTIME OK: 타이틀 / 오프닝 / 거점 / 월드맵 / 이동 / Space 잔영 / F 검격 / 일시정지 / 계속하기 / 종료")
 
 
 if __name__ == "__main__":

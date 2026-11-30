@@ -76,7 +76,7 @@ py -m venv .venv
 ## 외부 에셋 교체 방법
 
 - **스프라이트 / 배경 / UI**: [docs/SPRITES.md](docs/SPRITES.md) 및 `assets/sprites.json` 참고
-- **타이틀 배경 일러스트**: `assets/images/title_bg.png` (또는 `.jpg`)를 넣으면 타이틀 배경으로 자동 적용됩니다.
+- **타이틀 배경 / 오프닝·엔딩 컷신 일러스트**: `assets/images/title_bg.png`, `opening_1.png`~`opening_4.png`, `ending_1.png`~`ending_4.png`를 넣으면 자동으로 적용됩니다.
 - **BGM / 효과음**: [assets/sounds/README.txt](assets/sounds/README.txt) 안내에 맞춰 `.ogg` / `.mp3` / `.wav` 파일을 넣으면 합성음 대신 자동 재생됩니다.
 
 ---
