@@ -37,39 +37,40 @@ class CampaignRenderer(Renderer):
         equipped = getattr(game, 'equipped', ())
         if 'fur_leather_coat' in equipped:
             s = scale
-            # 따뜻한 모피 가죽 망토 실루엣 + 은은한 한기 보호 테두리
-            circle(pos + Vec(0, -10 * s), 21 * s, (165, 220, 245), 95)
-            rect(pos.x - 16 * s, pos.y - 11 * s, 32 * s, 21 * s, (108, 68, 42), 235)
-            rect(pos.x - 18 * s, pos.y + 4 * s, 36 * s, 9 * s, (230, 216, 192), 240)
-            rect(pos.x - 18 * s, pos.y + 4 * s, 36 * s, 9 * s, (148, 114, 80), 210, filled=False)
+            # 캐릭터 등 뒤로 자연스럽게 드리워지는 모피 가죽 망토 + 서리 보호 링
+            circle(pos + Vec(0, -14 * s), 20 * s, (165, 220, 245), 95)
+            rect(pos.x - 14 * s, pos.y - 20 * s, 28 * s, 18 * s, (108, 68, 42), 235)
+            rect(pos.x - 14 * s, pos.y - 20 * s, 28 * s, 18 * s, (72, 44, 28), 210, filled=False)
+            circle(pos + Vec(-11 * s, -4 * s), 6 * s, (232, 220, 198), 240, True)
+            circle(pos + Vec(11 * s, -4 * s), 6 * s, (232, 220, 198), 240, True)
 
     def draw_gear_front(self, game, pos, direction, scale=1.0):
         equipped = getattr(game, 'equipped', ())
         t = self.visual_time
         s = scale
         if 'fur_leather_coat' in equipped:
-            # 앞쪽 모피 옷깃 포인트
-            rect(pos.x - 13 * s, pos.y + 3 * s, 26 * s, 6 * s, (236, 224, 202), 230)
-            rect(pos.x - 13 * s, pos.y + 3 * s, 26 * s, 6 * s, (132, 92, 58), 190, filled=False)
+            # 얼굴을 가리지 않고 양 어깨 끝에만 살짝 걸리는 모피 숄 포인트
+            circle(pos + Vec(-11 * s, -5 * s), 4.5 * s, (238, 228, 208), 220, True)
+            circle(pos + Vec(11 * s, -5 * s), 4.5 * s, (238, 228, 208), 220, True)
         if 'heatproof_gloves' in equipped:
             # 내열 장갑: 손/검 쪽에서 피어오르는 불꽃 건틀릿 스파크
             hand_dir = direction.normalized() if direction and direction.length() else Vec(1, 0)
-            hand = pos + Vec(hand_dir.x * 14 * s, hand_dir.y * 6 * s - 2 * s)
-            circle(hand, 7 * s, FIRE, 155, True)
-            circle(hand, 4 * s, GOLD, 220, True)
+            hand = pos + Vec(hand_dir.x * 13 * s, hand_dir.y * 5 * s - 8 * s)
+            circle(hand, 6 * s, FIRE, 155, True)
+            circle(hand, 3.2 * s, GOLD, 225, True)
             for i in range(3):
                 ang = t * 5.0 + i * 2.1
-                sp = hand + Vec(math.cos(ang) * 9 * s, math.sin(ang) * 7 * s + 4 * s)
-                circle(sp, max(1.5, 2.2 * s), GOLD if i % 2 else FIRE, 210, True)
+                sp = hand + Vec(math.cos(ang) * 8 * s, math.sin(ang) * 6 * s + 3 * s)
+                circle(sp, max(1.5, 2.0 * s), GOLD if i % 2 else FIRE, 210, True)
         if 'magic_resist_amulet' in equipped:
             # 마법 저항 부적: 캐릭터 주위를 공전하는 보라-청록 룬 부적 오라
             ang = t * 2.6
-            orb = pos + Vec(math.cos(ang) * 26 * s, math.sin(ang) * 11 * s + 6 * s)
-            tail = pos + Vec(math.cos(ang - 0.35) * 26 * s, math.sin(ang - 0.35) * 11 * s + 6 * s)
+            orb = pos + Vec(math.cos(ang) * 26 * s, math.sin(ang) * 10 * s + 2 * s)
+            tail = pos + Vec(math.cos(ang - 0.35) * 26 * s, math.sin(ang - 0.35) * 10 * s + 2 * s)
             line(tail, orb, CYAN, 175)
-            circle(orb, 6.5 * s, VIOLET, 195, True)
-            circle(orb, 3.2 * s, WHITE, 235, True)
-            circle(orb, 9 * s, CYAN, 150)
+            circle(orb, 6 * s, VIOLET, 195, True)
+            circle(orb, 3 * s, WHITE, 235, True)
+            circle(orb, 8.5 * s, CYAN, 150)
 
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
