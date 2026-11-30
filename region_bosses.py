@@ -67,13 +67,31 @@ class RegionBoss(FinalDragon):
         previous = self.state
         super().update(dt, player, arena, others)
         if self.state == "attack" and previous != "attack":
-            self.attack = "nova"
-            kind = "frost" if self.sprite_key == "ice_guardian" else "ember"
-            for i in range(8):
-                theta = i * math.tau / 8 + (self.cycles % 2) * 0.15
-                direction = Vec(math.cos(theta), math.sin(theta))
-                self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 175,
-                                              radius=11, kind=kind))
+            if self.sprite_key == "ice_guardian":
+                self.attack = "fan"
+                aim = player.pos - self.pos
+                base = math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2
+                for step in (-2, -1, 0, 1, 2):
+                    theta = base + step * 0.24
+                    direction = Vec(math.cos(theta), math.sin(theta))
+                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 215,
+                                                  radius=11, kind="frost"))
+            elif self.sprite_key == "knight":
+                self.attack = "wave"
+                aim = player.pos - self.pos
+                base = math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2
+                for step in (-1, 0, 1):
+                    theta = base + step * 0.18
+                    direction = Vec(math.cos(theta), math.sin(theta))
+                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 250,
+                                                  radius=11, kind="ember"))
+            else:
+                self.attack = "nova"
+                for i in range(8):
+                    theta = i * math.tau / 8 + (self.cycles % 2) * 0.22
+                    direction = Vec(math.cos(theta), math.sin(theta))
+                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 175,
+                                                  radius=11, kind="ember"))
 
     def threatens(self, pos):
         return False

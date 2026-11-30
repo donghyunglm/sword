@@ -18,7 +18,18 @@ class FinalDragon(Dragon):
         self.elements = ["soul"]
         self.rng = random.Random()
         self.attack = "lunge"
+        self.recent_attacks = []
         self.aim_locked = False
+
+    def _choose_attack(self):
+        options = ["lunge", "breath"]
+        if len(self.recent_attacks) >= 2 and self.recent_attacks[-1] == self.recent_attacks[-2]:
+            options = [a for a in options if a != self.recent_attacks[-1]]
+        choice = self.rng.choice(options)
+        self.recent_attacks.append(choice)
+        if len(self.recent_attacks) > 4:
+            self.recent_attacks.pop(0)
+        return choice
 
     def break_shield(self, parried=False):
         self.shield_hp = 0
@@ -50,7 +61,7 @@ class FinalDragon(Dragon):
         if self.state == "approach":
             self.direction = (player.pos - self.pos).normalized()
             if self.timer <= 0:
-                self.attack = "lunge" if self.cycles % 2 == 0 else "breath"
+                self.attack = self._choose_attack()
                 self.state, self.timer = "tell", 0.85
                 self.aim_locked = False
                 self.breath_reach = 0

@@ -81,13 +81,22 @@ class Combat:
         if not isinstance(enemy, FinalDragon):
             return enemy.receive_slash()
         old_shield = enemy.shield_hp
-        landed = enemy.receive_attack(element or "soul")
+        offset = (origin - enemy.pos).normalized()
+        from_behind = offset.x * enemy.direction.x + offset.y * enemy.direction.y < -0.3
+        # 성문 수호기사는 정면 방패를 넘겨 배후에 남긴 잔상·검격으로 방패를 두 배로 깎는다.
+        if getattr(enemy, "sprite_key", "") == "knight" and enemy.shield_hp > 0 and from_behind:
+            enemy.shield_hp = max(0, enemy.shield_hp - 2)
+            enemy.flash = 0.14
+            if enemy.shield_hp == 0:
+                enemy.break_shield()
+            landed = False
+        else:
+            landed = enemy.receive_attack(element or "soul")
         if old_shield > enemy.shield_hp:
             self.events.append(("shield_break" if enemy.shield_hp == 0 else "shield_hit", enemy.pos))
         if (landed and direct and self.backstab_ready and self.counter_left > 0
                 and enemy.state == "stunned"):
-            offset = (origin - enemy.pos).normalized()
-            if offset.x * enemy.direction.x + offset.y * enemy.direction.y < -0.3:
+            if from_behind:
                 enemy.hp -= 3
                 self.backstab_ready = False
                 self.events.append(("backstab", enemy.pos))
