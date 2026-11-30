@@ -33,15 +33,61 @@ class CampaignRenderer(Renderer):
                         self.cutscene_images[key] = p.load_image(str(candidate))
                         break
 
+    def draw_gear_back(self, game, pos, scale=1.0):
+        equipped = getattr(game, 'equipped', ())
+        if 'fur_leather_coat' in equipped:
+            s = scale
+            # 따뜻한 모피 가죽 망토 실루엣 + 은은한 한기 보호 테두리
+            circle(pos + Vec(0, -10 * s), 21 * s, (165, 220, 245), 95)
+            rect(pos.x - 16 * s, pos.y - 11 * s, 32 * s, 21 * s, (108, 68, 42), 235)
+            rect(pos.x - 18 * s, pos.y + 4 * s, 36 * s, 9 * s, (230, 216, 192), 240)
+            rect(pos.x - 18 * s, pos.y + 4 * s, 36 * s, 9 * s, (148, 114, 80), 210, filled=False)
+
+    def draw_gear_front(self, game, pos, direction, scale=1.0):
+        equipped = getattr(game, 'equipped', ())
+        t = self.visual_time
+        s = scale
+        if 'fur_leather_coat' in equipped:
+            # 앞쪽 모피 옷깃 포인트
+            rect(pos.x - 13 * s, pos.y + 3 * s, 26 * s, 6 * s, (236, 224, 202), 230)
+            rect(pos.x - 13 * s, pos.y + 3 * s, 26 * s, 6 * s, (132, 92, 58), 190, filled=False)
+        if 'heatproof_gloves' in equipped:
+            # 내열 장갑: 손/검 쪽에서 피어오르는 불꽃 건틀릿 스파크
+            hand_dir = direction.normalized() if direction and direction.length() else Vec(1, 0)
+            hand = pos + Vec(hand_dir.x * 14 * s, hand_dir.y * 6 * s - 2 * s)
+            circle(hand, 7 * s, FIRE, 155, True)
+            circle(hand, 4 * s, GOLD, 220, True)
+            for i in range(3):
+                ang = t * 5.0 + i * 2.1
+                sp = hand + Vec(math.cos(ang) * 9 * s, math.sin(ang) * 7 * s + 4 * s)
+                circle(sp, max(1.5, 2.2 * s), GOLD if i % 2 else FIRE, 210, True)
+        if 'magic_resist_amulet' in equipped:
+            # 마법 저항 부적: 캐릭터 주위를 공전하는 보라-청록 룬 부적 오라
+            ang = t * 2.6
+            orb = pos + Vec(math.cos(ang) * 26 * s, math.sin(ang) * 11 * s + 6 * s)
+            tail = pos + Vec(math.cos(ang - 0.35) * 26 * s, math.sin(ang - 0.35) * 11 * s + 6 * s)
+            line(tail, orb, CYAN, 175)
+            circle(orb, 6.5 * s, VIOLET, 195, True)
+            circle(orb, 3.2 * s, WHITE, 235, True)
+            circle(orb, 9 * s, CYAN, 150)
+
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
-        if game and kind == 'player' and not ghost and game.pickup and pos == game.combat.player.pos:
+        is_hero = bool(game and kind == 'player' and not ghost and pos == game.combat.player.pos)
+        if is_hero:
+            self.draw_gear_back(game, pos)
+        if is_hero and game.pickup:
             if self.bank.draw('hero_pickup', pos, game.pickup['age'], direction):
+                self.draw_gear_front(game, pos, direction)
                 return
-        if game and kind == 'player' and not ghost and game.forge_job and pos == game.combat.player.pos:
+        if is_hero and game.forge_job:
             if self.bank.draw('hero_forge', pos, 5 - game.forge_job['remaining']):
+                self.draw_gear_front(game, pos, direction)
                 return
-        return super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time)
+        result = super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time)
+        if is_hero:
+            self.draw_gear_front(game, pos, direction)
+        return result
 
     def image(self, key, x, y, w, h):
         return self.bank.draw_cell(key, 0, 0, Vec(x, y), w, h)
