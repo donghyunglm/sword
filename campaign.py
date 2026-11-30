@@ -13,6 +13,7 @@ from final_dragon import FinalDragon
 from enemy import Enemy
 from items import ITEMS, RECIPES, GEAR, name
 from quickbar import DEFAULT_SLOTS, LEGACY_SLOTS, ASSIGNABLE
+from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hit_count
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
@@ -28,7 +29,7 @@ class CampaignGame(LegacyGame):
         self.collected, self.opened = set(), set()
         self.next_stage = 0
         self.recipe_index = self.map_region = self.inventory_selected = 0
-        selfㅇ.forge_flash = 0.0
+        self.forge_flash = 0.0
         self.corpses, self.drops, self.chests = [], [], []
         self.frozen_gate = None
         self.storage_open = False
@@ -286,7 +287,7 @@ class CampaignGame(LegacyGame):
         c.player.environment_speed = 1
         c.player.pos, c.player.hp = Vec(560, 285), C.MAX_HP
         if self.forge_job:
-            c.player.pos, c.player.facing = Vec(380, 420), Vec(-1, 0)
+            c.player.pos, c.player.facing = FORGE_WORK_POS, Vec(-1, 0)
         c.enemies, c.devices, c.projectiles, c.slashes = [], [], [], []
         c.trail = None
         c.element_skill.pending.clear()
@@ -324,7 +325,7 @@ class CampaignGame(LegacyGame):
         if self.paused:
             return False
         if self.mode == "hub":
-            if self.forge_drop and self.combat.player.pos.distance(Vec(370, 390)) < 85:
+            if self.forge_drop and self.combat.player.pos.distance(FORGE_DROP_POS) < 85:
                 result = self.forge_drop
                 self.forge_drop = None
                 self.give({result: 1}, 'forge:' + result)
@@ -431,7 +432,7 @@ class CampaignGame(LegacyGame):
         self.forge_inputs, self.forge_last_click = {}, None
         self.forge_job = {'result': result, 'remaining': 5.0}
         self.mode, self.paused, self.inventory_open = 'hub', False, False
-        self.combat.player.pos, self.combat.player.facing = Vec(380, 420), Vec(-1, 0)
+        self.combat.player.pos, self.combat.player.facing = FORGE_WORK_POS, Vec(-1, 0)
         self.combat.player.moving = False
         self.tell("제작 중 · 5초 뒤 원소석이 완성됩니다.", 5)
         self.persist("hub")
@@ -533,15 +534,19 @@ class CampaignGame(LegacyGame):
         if self.mode == "hub":
             p = self.combat.player
             if self.forge_job:
+                before = 5 - self.forge_job['remaining']
                 self.forge_job['remaining'] = max(0, self.forge_job['remaining'] - dt)
+                after = 5 - self.forge_job['remaining']
+                for _ in range(forge_hit_count(after) - forge_hit_count(before)):
+                    self.combat.events.append(('forge_hit', FORGE_HIT_POS))
                 p.moving = False
                 if self.forge_job['remaining'] <= 0:
                     self.forge_drop = self.forge_job['result']
                     self.forge_job = None
                     # 이전 버전에서 대장간 충돌 영역 안에 저장된 캐릭터도 복구한다.
                     if not self.combat.arena.valid(p.pos, p.radius):
-                        p.pos = Vec(380, 420)
-                    self.combat.events.append(('open', Vec(370, 390)))
+                        p.pos = FORGE_WORK_POS
+                    self.combat.events.append(('open', FORGE_DROP_POS))
                     self.tell("제작 완료! 바닥의 " + name(self.forge_drop) + "을 E로 획득하세요.", 6)
                     self.persist('hub')
                 return

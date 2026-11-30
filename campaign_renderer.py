@@ -8,9 +8,17 @@ from campaign import HUB_FACILITIES
 from campaign_data import REGIONS
 from items import RECIPES, ITEMS, name
 from quickbar import slot_at, entry_position
+from interactions import FORGE_DROP_POS, FORGE_HIT_POS, forge_spark_age
 
 
 class CampaignRenderer(Renderer):
+    def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
+        game = getattr(self, '_active_game', None)
+        if game and kind == 'player' and not ghost and game.forge_job and pos == game.combat.player.pos:
+            if self.bank.draw('hero_forge', pos, 5 - game.forge_job['remaining']):
+                return
+        return super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time)
+
     def image(self, key, x, y, w, h):
         return self.bank.draw_cell(key, 0, 0, Vec(x, y), w, h)
 
@@ -38,6 +46,7 @@ class CampaignRenderer(Renderer):
         self.text(f"화살 {game.bag.get('arrow_bundle', 0)}", 35, 550, 16, GOLD)
 
     def draw(self, game):
+        self._active_game = game
         if game.mode in ('title', 'select'):
             return super().draw(game)
         if game.mode in ('hub', 'forge', 'map'):
@@ -49,10 +58,10 @@ class CampaignRenderer(Renderer):
                        'walk' if game.combat.player.moving else 'idle')
             if game.forge_job: self.forging(game)
             if game.forge_drop:
-                pos = Vec(370, 390)
+                pos = FORGE_DROP_POS
                 circle(pos, 24, GOLD, 70, True)
                 self.image(game.forge_drop, pos.x, pos.y + 5 + math.sin(self.visual_time * 3) * 3, 48, 48)
-                self.text('E ' + name(game.forge_drop), 335, 350, 16, GOLD)
+                self.text('E ' + name(game.forge_drop), pos.x - 35, pos.y - 35, 16, GOLD)
             rect(0, 670, 1120, 90, INK, 225)
             self.center('여정의 거점', 720, 32, GOLD)
             for key, pos, label in HUB_FACILITIES:
@@ -89,9 +98,13 @@ class CampaignRenderer(Renderer):
 
     def forging(self, game):
         elapsed = 5 - game.forge_job['remaining']
-        rect(310, 505, 140, 9, INK)
-        rect(312, 507, 136 * elapsed / 5, 5, GOLD)
-        self.text(f"제작 중 {game.forge_job['remaining']:.1f}초", 310, 533, 18, GOLD)
+        age = forge_spark_age(elapsed)
+        if age is not None and 0 <= age < .3:
+            # 원본의 불꽃 발생점은 셀 중앙보다 아래에 있으므로 모루에 맞춰 올린다.
+            self.bank.draw('forge_sparks', FORGE_HIT_POS + Vec(0, 10), age)
+        rect(330, 566, 140, 9, INK)
+        rect(332, 568, 136 * elapsed / 5, 5, GOLD)
+        self.text(f"제작 중 {game.forge_job['remaining']:.1f}초", 330, 590, 18, GOLD)
 
     def forge(self, game):
         self.shade()
