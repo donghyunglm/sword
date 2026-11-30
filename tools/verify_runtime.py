@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import main
 import pico2d as p
 import sdl2
-from game import Game
+from campaign import CampaignGame as Game
 
 
 def run():
@@ -24,17 +24,21 @@ def run():
 
     schedule = {
         0: [(p.SDL_KEYDOWN, p.SDLK_RETURN)],
-        1: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_w)],
-        2: [(p.SDL_KEYDOWN, p.SDLK_SPACE)],
-        3: [(p.SDL_KEYUP, p.SDLK_SPACE)],
-        16: [(p.SDL_KEYUP, p.SDLK_w)],
-        20: [(p.SDL_KEYDOWN, p.SDLK_j)],
-        21: [(p.SDL_KEYUP, p.SDLK_j)],
-        30: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
-        31: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
-        45: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
-        46: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
-        65: [(p.SDL_QUIT, None)],
+        1: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_s)],
+        28: [(p.SDL_KEYUP, p.SDLK_s), (p.SDL_KEYDOWN, p.SDLK_e)],
+        29: [(p.SDL_KEYUP, p.SDLK_e)],
+        32: [(p.SDL_KEYDOWN, p.SDLK_RETURN)],
+        33: [(p.SDL_KEYUP, p.SDLK_RETURN), (p.SDL_KEYDOWN, p.SDLK_w)],
+        36: [(p.SDL_KEYDOWN, p.SDLK_SPACE)],
+        37: [(p.SDL_KEYUP, p.SDLK_SPACE)],
+        50: [(p.SDL_KEYUP, p.SDLK_w)],
+        54: [(p.SDL_KEYDOWN, p.SDLK_f)],
+        55: [(p.SDL_KEYUP, p.SDLK_f)],
+        62: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
+        63: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
+        76: [(p.SDL_KEYDOWN, p.SDLK_ESCAPE)],
+        77: [(p.SDL_KEYUP, p.SDLK_ESCAPE)],
+        92: [(p.SDL_QUIT, None)],
     }
     frame, clock = 0, 0.0
 
@@ -43,7 +47,7 @@ def run():
         if instances:
             game = instances[0]
             snapshots[frame] = (game.combat.elapsed, game.combat.player.pos,
-                                game.combat.trail is not None, len(game.combat.slashes), game.paused)
+                                game.combat.trail is not None, len(game.combat.slashes), game.paused, game.mode)
         # 운영체제의 창 이벤트는 비우되 키 입력은 테스트 스케줄로 전달한다.
         original_events()
         result = [SimpleNamespace(type=kind, key=key) for kind, key in schedule.get(frame, [])]
@@ -65,13 +69,16 @@ def run():
     finally:
         p.get_events, main.Game = original_events, original_game
         main.time.perf_counter, sdl2.SDL_GetWindowFlags = original_clock, original_focus
-    assert snapshots[15][2], "Space 입력으로 잔영이 생성되지 않았습니다."
-    assert snapshots[25][3] > 0, "J 입력으로 참격 연출이 생성되지 않았습니다."
-    assert snapshots[31][4] and snapshots[44][4], "일시정지에 실패했습니다."
-    assert snapshots[31][0] == snapshots[44][0], "일시정지 중 게임 시간이 진행했습니다."
-    assert snapshots[47][0] > snapshots[45][0], "계속하기 후 게임 시간이 진행하지 않았습니다."
-    assert snapshots[15][1].y > snapshots[1][1].y, "이동/대시로 좌표가 변하지 않았습니다."
-    print("RUNTIME OK: Enter / 이동 / Space / J / 일시정지 / 계속하기 / 종료")
+    assert snapshots[5][5] == "hub", "Enter 입력으로 거점에 진입하지 못했습니다."
+    assert snapshots[30][5] == "map", "거점 출구 E 입력으로 월드맵이 열리지 않았습니다."
+    assert snapshots[35][5] == "play", "월드맵 Enter 입력으로 1-1에 진입하지 못했습니다."
+    assert snapshots[48][2], "Space 입력으로 잔영이 생성되지 않았습니다."
+    assert snapshots[57][3] > 0, "F 입력으로 검격 연출이 생성되지 않았습니다."
+    assert snapshots[64][4] and snapshots[74][4], "일시정지에 실패했습니다."
+    assert snapshots[64][0] == snapshots[74][0], "일시정지 중 게임 시간이 진행했습니다."
+    assert snapshots[85][0] > snapshots[78][0], "계속하기 후 게임 시간이 진행하지 않았습니다."
+    assert snapshots[48][1].y > snapshots[35][1].y, "이동/대시로 좌표가 변하지 않았습니다."
+    print("RUNTIME OK: 타이틀 / 거점 / 월드맵 / 이동 / Space 잔영 / F 검격 / 일시정지 / 계속하기 / 종료")
 
 
 if __name__ == "__main__":
