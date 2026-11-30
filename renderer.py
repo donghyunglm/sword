@@ -662,9 +662,11 @@ class Renderer:
         self.ui("slash", 260, 39, 59, 59)
         self.text("좌클릭 / F", 295, 44, 18, GOLD)
         self.text("기본 검격", 295, 22, 16, WHITE)
-        parry_icon(Vec(460, 39), active=c.parry_left > 0, cooldown=c.parry_cooldown > 0)
-        self.text("우클릭", 495, 44, 18, SOUL)
-        self.text("패링" if (game.index == 15 or getattr(game, "modern_combat", False)) else "3-6 패링", 495, 22, 16, WHITE if (game.index == 15 or getattr(game, "modern_combat", False)) else MUTED)
+        has_parry_boss = any(hasattr(e, "shield_hp") for e in c.enemies)
+        parry_relevant = has_parry_boss or c.counter_left > 0 or c.parry_left > 0
+        parry_icon(Vec(460, 39), active=c.parry_left > 0, cooldown=(c.parry_cooldown > 0 or not parry_relevant))
+        self.text("우클릭", 495, 44, 18, SOUL if parry_relevant else MUTED)
+        self.text("패링" if parry_relevant else "보스 패링", 495, 22, 16, WHITE if parry_relevant else MUTED)
         self.ui("slot_normal", 650, 40, 63, 63)
         if c.skill_element:
             if c.skill_element == "soul":
@@ -681,7 +683,7 @@ class Renderer:
             self.text("자동 발동" if c.auto_echo else "좌클릭으로 잔영 발동", 690, 22, 16, MUTED)
         self.text("I 아이템" if getattr(game, "modern_combat", False) else "Tab 아이템", 955, 48, 16, MUTED)
         self.text("휠 교체 / Esc 메뉴", 920, 24, 14, MUTED)
-        if (game.index == 15 or getattr(game, "modern_combat", False)):
+        if parry_relevant:
             if c.counter_left > 0:
                 self.text(f"반격 {c.counter_left:.1f}초 · 연속 {c.counter_charges}회 · 배후 일격", 350, 83, 18, GOLD)
             else:

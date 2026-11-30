@@ -47,7 +47,8 @@ class CampaignRenderer(Renderer):
         self.ui_fill('progress_fill', ratio, 925, 681, 290, 42, 24, 372)
         if game.combat.trail:
             self.text(f"잔영 {game.combat.trail.remaining:.1f}초", 790, 660, 16, CYAN)
-        self.text(f"화살 {game.bag.get('arrow_bundle', 0)}", 35, 550, 16, GOLD)
+        if "fire" in game.owned_elements or game.bag.get('arrow_bundle', 0) > 0:
+            self.text(f"화살 {game.bag.get('arrow_bundle', 0)}", 35, 550, 16, GOLD)
 
     def draw(self, game):
         self._active_game = game
