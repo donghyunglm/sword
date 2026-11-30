@@ -59,6 +59,31 @@ class RoomTransitionTests(unittest.TestCase):
         self.assertTrue(g.combat.arena.valid(Vec(560, 560), g.combat.player.radius))
         self.assertFalse(g.combat.arena.valid(Vec(200, 560), g.combat.player.radius))
 
+    def test_stage_layouts_keep_props_valid_and_block_cliffs(self):
+        for index in range(15):
+            g = CampaignGame('.cache/unused-layout-test.json')
+            g.start_trial(index)
+            arena = g.combat.arena
+            self.assertTrue(arena.valid(g.combat.player.pos, g.combat.player.radius), index)
+            for box in g.chests:
+                self.assertTrue(arena.valid(Vec(*box['pos']), 12), (index, box['id']))
+            for shelter in g.room.shelters:
+                self.assertTrue(arena.valid(shelter, 14), (index, shelter))
+            for _, device, _ in g.room.controls:
+                self.assertTrue(arena.valid(device.pos, 14), (index, device.pos))
+        # 2-3 오른쪽 절벽과 왼쪽 바깥 회랑은 이동 불가
+        g23 = CampaignGame('.cache/unused-layout-test.json'); g23.start_trial(5)
+        self.assertFalse(g23.combat.arena.valid(Vec(930, 350), 14))
+        self.assertFalse(g23.combat.arena.valid(Vec(150, 350), 14))
+        # 3-2 중앙 상단 절벽은 이동 불가
+        g32 = CampaignGame('.cache/unused-layout-test.json'); g32.start_trial(8)
+        self.assertFalse(g32.combat.arena.valid(Vec(650, 480), 14))
+        # 3-3 눈보라 길은 S자 흙길을 따라 이동 가능하고 북쪽 절벽은 불가
+        g33 = CampaignGame('.cache/unused-layout-test.json'); g33.start_trial(9)
+        self.assertTrue(g33.combat.arena.valid(Vec(295, 255), 14))
+        self.assertTrue(g33.combat.arena.valid(Vec(815, 460), 14))
+        self.assertFalse(g33.combat.arena.valid(Vec(500, 500), 14))
+
 
 if __name__ == '__main__':
     unittest.main()
