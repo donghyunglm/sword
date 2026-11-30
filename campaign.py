@@ -677,6 +677,7 @@ class CampaignGame(LegacyGame):
         self.corpses = [corpse for corpse in self.corpses if corpse[1] < 1.6]
         if self._boss and self._boss.hp <= 0:
             self.corpses.append([self._boss, 0])
+            c.devices = [d for d in c.devices if d.kind != "crystal"]
             reward_id = self.stage["id"] + ":boss"
             if reward_id not in self.collected:
                 self.collected.add(self.stage['id'] + ':defeated')

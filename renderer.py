@@ -119,7 +119,7 @@ class Renderer:
     def consume(self, events):
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
-                        "boss_impact", "boss_breath", "boss_hit", "production", "beacon_hit", "boar_stun", "rear_break",
+                        "boss_impact", "boss_breath", "boss_hit", "boss_phase2", "production", "beacon_hit", "boar_stun", "rear_break",
                         "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
@@ -128,10 +128,10 @@ class Renderer:
                 self.shake = max(self.shake, 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
-            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break"):
-                self.shake = max(self.shake, 0.16)
-                self.impact_flash = max(self.impact_flash, 0.08)
-                self.hitstop = max(self.hitstop, 0.05)
+            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2"):
+                self.shake = max(self.shake, 0.22 if kind == "boss_phase2" else 0.16)
+                self.impact_flash = max(self.impact_flash, 0.12 if kind == "boss_phase2" else 0.08)
+                self.hitstop = max(self.hitstop, 0.06 if kind == "boss_phase2" else 0.05)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
                 self.impact_flash = 0.13 if kind != "boss_hit" else 0.08
         events.clear()
@@ -405,6 +405,20 @@ class Renderer:
                 mid = visible[len(visible) // 2]
                 self.text("강화 잔영 +30%", mid.x - 45, mid.y + 42, 16, GOLD)
         for enemy in combat.enemies:
+            if getattr(enemy, "phase", 1) >= 2:
+                aura_r = enemy.radius + 14 + 4 * math.sin(self.visual_time * 12)
+                circle(enemy.pos, aura_r, RED if getattr(enemy, "sprite_key", "") != "ice_guardian" else FROST, 170)
+                circle(enemy.pos, aura_r + 6, GOLD, 100)
+            for h in getattr(enemy, "hazards", ()):
+                h_color = FIRE if h["kind"] == "fire" else FROST if h["kind"] == "ice" else VIOLET
+                if h["warn"] > 0:
+                    ratio = max(0.0, 1.0 - h["warn"] / max(0.01, h.get("max_warn", 0.75)))
+                    circle(h["pos"], h["radius"], h_color, 185)
+                    circle(h["pos"], h["radius"] * ratio, h_color, 85, True)
+                    circle(h["pos"], h["radius"] * max(0.15, 1.0 - ratio), GOLD, 170)
+                elif h["active"] > 0:
+                    circle(h["pos"], h["radius"] + 6, h_color, 180, True)
+                    circle(h["pos"], h["radius"] * 0.65, GOLD, 210, True)
             if enemy.state == "tell" and enemy.kind != "dragon":
                 color = RED if enemy.kind == "guardian" else GOLD
                 circle(enemy.pos, enemy.radius + 7 + 3 * math.sin(self.visual_time * 15), color, 170)
@@ -570,6 +584,10 @@ class Renderer:
                     self.text("바위 충돌 · 약점 개방!", pos.x - 82, pos.y + 65, 18, GOLD)
                 if kind == "rear_break":
                     self.text("배후 방패 파쇄!", pos.x - 62, pos.y + 68, 18, GOLD)
+            if kind == "boss_phase2":
+                circle(pos, 40 + age * 210, RED, alpha)
+                circle(pos, 24 + age * 140, GOLD, alpha)
+                self.text("2페이즈 · 분노!", pos.x - 68, pos.y + 82, 23, GOLD)
             if kind == "element_ice" and (game.index == 15 or getattr(game, "modern_combat", False)):
                 for j in range(4):
                     angle = j * math.tau / 4 + age

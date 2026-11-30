@@ -389,6 +389,13 @@ class Combat:
             if getattr(enemy, "shots", None):
                 self.projectiles.extend(enemy.shots)
                 enemy.shots.clear()
+            if getattr(enemy, "phase_announce", False):
+                enemy.phase_announce = False
+                self.events.append(("boss_phase2", enemy.pos))
+                # 최종 마룡 2페이즈: 좌·우 지원 주술 결정 2개 소환
+                if type(enemy) is FinalDragon and not any(d.kind == "crystal" for d in self.devices):
+                    self.spawn_device("crystal", Vec(270, 405))
+                    self.spawn_device("crystal", Vec(850, 405))
             if previous_state == "charge" and getattr(enemy, "wall_stunned", False):
                 self.events.append(("boar_stun", enemy.pos))
             if enemy.kind in ("guardian", "knight", "dragon") and enemy.state != previous_state:
@@ -449,6 +456,12 @@ class Combat:
                 p.pos, _ = self.arena.move(p.pos, knock, p.radius)
             if getattr(enemy, "kind", "") == "dragon" and enemy.threatens(p.pos) and p.hurt():
                 self.events.append(("hurt", p.pos))
+            for hazard in getattr(enemy, "hazards", ()):
+                if hazard["warn"] <= 0 and hazard["active"] > 0 and not hazard["hit"]:
+                    if p.pos.distance(hazard["pos"]) <= hazard["radius"] + p.radius * 0.5:
+                        if p.hurt():
+                            hazard["hit"] = True
+                            self.events.append(("hurt", p.pos))
         self.parry_left = max(0, self.parry_left - dt)
         for bullet in self.projectiles[:]:
             if p.pos.distance(bullet.pos) < p.radius + bullet.radius:
