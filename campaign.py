@@ -840,6 +840,7 @@ class CampaignGame(LegacyGame):
             self.hazard_marker, self.hazard_timer = self.combat.player.pos, 0.9
         elif self.hazard_marker is not None and self.hazard_timer <= 0:
             self.hazard_active, self.hazard_timer = 0.3, self.hazard_period
+            self.combat.events.append(("hazard_detonate_" + ("fire" if hazard == "fire" else "violet"), self.hazard_marker))
         if self.hazard_active > 0:
             self.hazard_active = max(0, self.hazard_active - dt)
             resistant = "heatproof_gloves" in self.equipped if hazard == "fire" else "magic_resist_amulet" in self.equipped

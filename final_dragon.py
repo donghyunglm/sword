@@ -45,7 +45,8 @@ class FinalDragon(Dragon):
 
     def spawn_hazard(self, pos, radius=54, warn=0.75, active=0.25, kind="violet", delay=0.0):
         entry = {"pos": pos, "radius": radius, "warn": warn, "max_warn": warn,
-                 "active": active, "kind": kind, "hit": False, "delay": delay}
+                 "active": active, "max_active": active, "kind": kind,
+                 "hit": False, "detonated": False, "delay": delay}
         if delay > 0:
             self.pending_hazards.append(entry)
         else:

@@ -120,13 +120,14 @@ class Renderer:
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
                         "fire_blast", "melt_burst", "burst_slash", "boss_impact", "boss_breath", "boss_hit", "boss_phase2",
+                        "hazard_detonate_fire", "hazard_detonate_ice", "hazard_detonate_violet",
                         "production", "beacon_hit", "boar_stun", "rear_break",
                         "combo_finish", "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
                 self.shake = 0.18
-            if kind in ("chain_hit", "combo_finish", "fire_blast"):
-                self.shake = max(self.shake, 0.08 if kind != "chain_hit" else 0.06)
+            if kind in ("chain_hit", "combo_finish", "fire_blast", "hazard_detonate_fire", "hazard_detonate_ice", "hazard_detonate_violet"):
+                self.shake = max(self.shake, 0.11 if kind.startswith("hazard_detonate") else 0.08 if kind != "chain_hit" else 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
             if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break", "boss_phase2", "melt_burst", "burst_slash"):
@@ -304,6 +305,76 @@ class Renderer:
                 line(previous + Vec(1, 1), q + Vec(1, 1), WHITE, alpha // 2)
             previous = q
 
+    def draw_hazard_zone(self, pos, radius, kind, warn, max_warn, active, max_active):
+        """보스·환경 바닥 장판의 속성별 예고(유성 낙하·균열·눈결정) 및 실제 타격 폭발 이펙트."""
+        h_color = FIRE if kind == "fire" else FROST if kind == "ice" else VIOLET
+        t = self.visual_time
+        if warn > 0:
+            ratio = max(0.0, min(1.0, 1.0 - warn / max(0.01, max_warn)))
+            circle(pos, radius, h_color, 195)
+            circle(pos, radius * ratio, h_color, 75, True)
+            circle(pos, radius * max(0.18, 1.0 - ratio), GOLD if kind != "ice" else WHITE, 180)
+            if kind == "fire":
+                # 바닥 화염 균열 + 열기 불티 상승
+                for i in range(6):
+                    ang = i * math.tau / 6 + 0.3
+                    tip = pos + Vec(math.cos(ang) * radius * (0.55 + 0.35 * ratio),
+                                    math.sin(ang) * radius * (0.45 + 0.3 * ratio))
+                    line(pos, tip, FIRE, 200)
+                    circle(tip + Vec(0, ratio * 24), 3, GOLD, 190, True)
+            elif kind == "ice":
+                # 6각 서리 눈결정 문양
+                for i in range(6):
+                    ang = i * math.tau / 6 + t * 0.6
+                    d = Vec(math.cos(ang), math.sin(ang))
+                    line(pos - d * (radius * 0.72), pos + d * (radius * 0.72), FROST, 195)
+                    tip = pos + d * (radius * 0.52)
+                    side = Vec(-d.y, d.x)
+                    line(tip, tip + (d * 0.3 + side * 0.3) * 14, WHITE, 175)
+                    line(tip, tip + (d * 0.3 - side * 0.3) * 14, WHITE, 175)
+            else:
+                # 마룡 유성우: 회전 마법진 + 하늘에서 실제 유성이 불꼬리를 끌며 낙하!
+                for i in range(4):
+                    ang = i * math.tau / 4 + t * 2.4
+                    d = Vec(math.cos(ang), math.sin(ang))
+                    line(pos - d * (radius * 0.75), pos + d * (radius * 0.75), VIOLET, 185)
+                drop_h = max(0.0, (1.0 - ratio) * 285.0)
+                meteor = pos + Vec(drop_h * 0.18, drop_h)
+                tail = meteor + Vec(22, 62)
+                line(meteor, tail, VIOLET, 225)
+                line(meteor + Vec(3, 0), tail + Vec(3, 0), GOLD, 185)
+                circle(meteor, 16, VIOLET, 220, True)
+                circle(meteor, 9, GOLD, 240, True)
+                circle(meteor, 5, WHITE, 245, True)
+        elif active > 0:
+            fade = max(0.0, min(1.0, active / max(0.01, max_active)))
+            alpha = int(245 * fade)
+            circle(pos, radius + 8, h_color, int(145 * fade), True)
+            if kind == "fire":
+                # 솟구치는 화염 기둥 + 폭발 스프라이트
+                self.bank.draw_cell("arrow_fire_impact", 0, 0, pos + Vec(0, 22), radius * 2.4, radius * 2.4, fade)
+                pillar_h = int(115 * (0.65 + 0.35 * fade))
+                rect(pos.x - radius * 0.52, pos.y, radius * 1.04, pillar_h, FIRE, int(165 * fade))
+                rect(pos.x - radius * 0.26, pos.y, radius * 0.52, pillar_h * 0.85, GOLD, int(215 * fade))
+                for i in range(-2, 3):
+                    line(pos + Vec(i * 11, 0), pos + Vec(i * 7, pillar_h + 18), WHITE if i == 0 else GOLD, alpha)
+            elif kind == "ice":
+                # 바닥에서 솟아오르는 3가닥 빙결 송곳 기둥 + 파열 스프라이트
+                self.bank.draw_cell("ice_crystal_impact", 0, 0, pos + Vec(0, 18), radius * 2.3, radius * 2.3, fade)
+                for ox, h_scale in ((-20, 0.78), (0, 1.05), (20, 0.74)):
+                    h_px = 96 * h_scale * (0.7 + 0.3 * fade)
+                    base = pos + Vec(ox, -6)
+                    tip = base + Vec(ox * 0.2, h_px)
+                    polygon([base + Vec(-11, 0), tip, base + Vec(11, 0)], FROST)
+                    line(base, tip, WHITE, alpha)
+            else:
+                # 마룡 유성 착탄: 수직 마력 섬광 기둥 + 폭발 스프라이트 + 보라 충격파
+                self.bank.draw_cell("combat_fx", 1, 0, pos + Vec(0, 14), radius * 2.6, radius * 2.6, fade)
+                beam_h = int(160 * (0.7 + 0.3 * fade))
+                rect(pos.x - radius * 0.34, pos.y, radius * 0.68, beam_h, VIOLET, int(170 * fade))
+                rect(pos.x - radius * 0.14, pos.y, radius * 0.28, beam_h, WHITE, int(215 * fade))
+                circle(pos, radius * (1.25 - 0.25 * fade), GOLD, alpha)
+
     def scene(self, game):
         combat = game.combat
         self.soul_ghosts = (game.index == 15 or getattr(game, "modern_combat", False))
@@ -323,10 +394,10 @@ class Renderer:
             rect(game.beacon_pos.x - 40, game.beacon_pos.y + 47, 80, 8, INK)
             rect(game.beacon_pos.x - 38, game.beacon_pos.y + 49, 76 * game.beacon_hp / 8, 4, CYAN)
         if game.hazard_marker is not None:
-            color = RED if game.hazard_active else GOLD
-            circle(game.hazard_marker, 78, color, 105 if game.hazard_active else 190)
-            if not self.bank.draw_cell("combat_fx", 2, 0, game.hazard_marker, 156, 156, 0.6):
-                circle(game.hazard_marker, 70, color, 45, True)
+            h_kind = "fire" if game.stage.get("hazards") == "fire" else "violet"
+            self.draw_hazard_zone(game.hazard_marker, 66, h_kind,
+                                  warn=0 if game.hazard_active else max(0.05, game.hazard_timer),
+                                  max_warn=0.9, active=game.hazard_active, max_active=0.3)
         for device in combat.devices:
             color = WHITE if device.flash else GOLD if device.kind == "terminal" else VIOLET
             name = "crystal" if device.kind == "crystal" else "terminal"
@@ -449,15 +520,9 @@ class Renderer:
                 circle(enemy.pos, aura_r, RED if getattr(enemy, "sprite_key", "") != "ice_guardian" else FROST, 170)
                 circle(enemy.pos, aura_r + 6, GOLD, 100)
             for h in getattr(enemy, "hazards", ()):
-                h_color = FIRE if h["kind"] == "fire" else FROST if h["kind"] == "ice" else VIOLET
-                if h["warn"] > 0:
-                    ratio = max(0.0, 1.0 - h["warn"] / max(0.01, h.get("max_warn", 0.75)))
-                    circle(h["pos"], h["radius"], h_color, 185)
-                    circle(h["pos"], h["radius"] * ratio, h_color, 85, True)
-                    circle(h["pos"], h["radius"] * max(0.15, 1.0 - ratio), GOLD, 170)
-                elif h["active"] > 0:
-                    circle(h["pos"], h["radius"] + 6, h_color, 180, True)
-                    circle(h["pos"], h["radius"] * 0.65, GOLD, 210, True)
+                self.draw_hazard_zone(h["pos"], h["radius"], h["kind"],
+                                      h["warn"], h.get("max_warn", 0.75),
+                                      h["active"], h.get("max_active", 0.25))
             if enemy.state == "tell" and enemy.kind != "dragon":
                 color = RED if enemy.kind == "guardian" else GOLD
                 circle(enemy.pos, enemy.radius + 7 + 3 * math.sin(self.visual_time * 15), color, 170)
@@ -658,6 +723,29 @@ class Renderer:
                 circle(pos, 32 + age * 165, FIRE, alpha)
                 circle(pos, 22 + age * 120, FROST, alpha)
                 self.text("융해! +2", pos.x - 42, pos.y + 52 + age * 26, 20, GOLD)
+            if kind == "hazard_detonate_fire":
+                self.bank.draw_cell("arrow_fire_impact", 0, 0, pos + Vec(0, 18), 118 + age * 80, 118 + age * 80, alpha / 255)
+                circle(pos, 42 + age * 135, FIRE, alpha)
+                circle(pos, 26 + age * 90, GOLD, alpha)
+                for j in range(8):
+                    ang = j * math.tau / 8 + age * 2
+                    p_em = pos + Vec(math.cos(ang) * (24 + age * 95), math.sin(ang) * (16 + age * 70) + age * 75)
+                    circle(p_em, 4, GOLD if j % 2 else FIRE, alpha, True)
+            if kind == "hazard_detonate_ice":
+                self.bank.draw_cell("ice_crystal_impact", 0, 0, pos + Vec(0, 16), 118 + age * 70, 118 + age * 70, alpha / 255)
+                circle(pos, 38 + age * 125, FROST, alpha)
+                for j in range(6):
+                    ang = j * math.tau / 6
+                    dir_v = Vec(math.cos(ang), math.sin(ang))
+                    self.ice_crystal(pos + dir_v * (22 + age * 95), dir_v, 0.55, alpha)
+            if kind == "hazard_detonate_violet":
+                self.bank.draw_cell("combat_fx", 1, 0, pos + Vec(0, 14), 132 + age * 90, 132 + age * 90, alpha / 255)
+                circle(pos, 46 + age * 155, VIOLET, alpha)
+                circle(pos, 30 + age * 105, GOLD, alpha)
+                for j in range(8):
+                    ang = j * math.tau / 8 - age * 2.5
+                    p_sh = pos + Vec(math.cos(ang) * (26 + age * 110), math.sin(ang) * (20 + age * 85))
+                    circle(p_sh, 4, VIOLET if j % 2 else GOLD, alpha, True)
             if kind == "burst_slash":
                 circle(pos, 50 + age * 260, GOLD, alpha)
                 circle(pos, 35 + age * 190, CYAN, alpha)

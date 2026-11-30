@@ -562,8 +562,11 @@ class Combat:
             if getattr(enemy, "kind", "") == "dragon" and enemy.threatens(p.pos) and p.hurt():
                 self.events.append(("hurt", p.pos))
             for hazard in getattr(enemy, "hazards", ()):
-                if hazard["warn"] <= 0 and hazard["active"] > 0 and not hazard["hit"]:
-                    if p.pos.distance(hazard["pos"]) <= hazard["radius"] + p.radius * 0.5:
+                if hazard["warn"] <= 0 and hazard["active"] > 0:
+                    if not hazard.get("detonated"):
+                        hazard["detonated"] = True
+                        self.events.append(("hazard_detonate_" + hazard["kind"], hazard["pos"]))
+                    if not hazard["hit"] and p.pos.distance(hazard["pos"]) <= hazard["radius"] + p.radius * 0.5:
                         if p.hurt():
                             hazard["hit"] = True
                             self.events.append(("hurt", p.pos))
