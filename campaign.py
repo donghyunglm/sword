@@ -591,7 +591,7 @@ class CampaignGame(LegacyGame):
         self.toast_left = max(0, self.toast_left - dt)
         self.forge_flash = max(0, self.forge_flash - dt)
         if self.mode == "transit":
-            self.transit_progress = min(1, self.transit_progress + max(0, movement.y) * dt)
+            self.transit_progress = min(1, self.transit_progress + dt / .35)
             if self.transit_progress >= 1:
                 self.load_stage(self.next_stage, hp=C.MAX_HP, weapon=self.combat.player.weapon)
             return

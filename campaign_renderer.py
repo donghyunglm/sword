@@ -77,8 +77,16 @@ class CampaignRenderer(Renderer):
             if game.mode == 'forge': self.forge(game)
             if game.mode == 'map': self.world_map(game)
         elif game.mode == 'transit':
-            self.floor(game)
-            self.center('다음 길로 · W를 눌러 전진', 390, 32, GOLD)
+            progress = game.transit_progress
+            if progress < .5:
+                self.floor(game)
+                self.actor('player', game.combat.player.pos, game.combat.player.facing)
+            else:
+                rect(0, 0, 1120, 760, INK)
+                destination = game.stages[game.next_stage]
+                self.image(destination['background'], 560, 366, 1040, 516)
+                self.actor('player', Vec(*destination['start']), Vec(0, 1))
+            rect(0, 0, 1120, 760, INK, int(255 * (1 - abs(progress * 2 - 1))))
         else:
             self.floor(game)
             for box in game.chests:
