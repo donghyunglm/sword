@@ -18,11 +18,13 @@ class Player:
 
     @property
     def speed(self):
-        return C.PLAYER_SPEED * (1 + self.upgrades["speed"] * 0.09) * getattr(self, "environment_speed", 1)
+        return (C.PLAYER_SPEED * (1 + self.upgrades["speed"] * 0.09)
+                * getattr(self, "gear_speed_mult", 1.0)
+                * getattr(self, "environment_speed", 1))
 
     @property
     def slash_radius(self):
-        return C.SLASH_RADIUS + self.upgrades["range"] * 7
+        return C.SLASH_RADIUS + self.upgrades["range"] * 7 + getattr(self, "gear_range_bonus", 0.0)
 
     @property
     def trail_lifetime(self):

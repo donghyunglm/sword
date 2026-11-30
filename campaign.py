@@ -225,6 +225,10 @@ class CampaignGame(LegacyGame):
         p = self.combat.player
         p.environment_speed = 0.72 if self.stage["region"] == 2 and "fur_leather_coat" not in self.equipped else 1.0
         p.magic_resistant = "magic_resist_amulet" in self.equipped
+        p.gear_speed_mult = 1.10 if "fur_leather_coat" in self.equipped else 1.0
+        p.gear_range_bonus = 6.0 if "heatproof_gloves" in self.equipped else 0.0
+        self.combat.fire_cd_bonus = 0.4 if "heatproof_gloves" in self.equipped else 0.0
+        self.combat.burst_gain_mult = 1.25 if "magic_resist_amulet" in self.equipped else 1.0
 
     def available_weapons(self, index):
         return (1,) + ((2,) if "ice" in self.owned_elements else ()) + ((3,) if 13 in self.cleared else ())
@@ -324,6 +328,19 @@ class CampaignGame(LegacyGame):
     def inventory_entries(self):
         return [("weapon", str(n)) for n in self.available_weapons(self.index)] + [("item", k) for k in ITEMS if self.bag.get(k, 0)]
 
+    def toggle_gear(self, key):
+        if key not in GEAR or not self.bag.get(key):
+            self.tell("아직 획득하지 않은 장비입니다.")
+            return False
+        if key in self.equipped:
+            self.equipped.remove(key)
+        else:
+            self.equipped.add(key)
+        self._apply_gear()
+        self.tell(name(key) + (" 착용" if key in self.equipped else " 해제"))
+        self.persist()
+        return True
+
     def use_inventory(self, entry_index):
         entries = self.inventory_entries()
         if not 0 <= entry_index < len(entries):
@@ -335,12 +352,7 @@ class CampaignGame(LegacyGame):
         if key.endswith("_stone"):
             return self.equip_element(key.removesuffix('_stone'))
         if key in GEAR:
-            if key in self.equipped:
-                self.equipped.remove(key)
-            else:
-                self.equipped.add(key)
-            self._apply_gear()
-            self.tell(name(key) + (" 착용" if key in self.equipped else " 해제"))
+            return self.toggle_gear(key)
         elif key == "healing_potion":
             return self.use_potion()
         self.persist()

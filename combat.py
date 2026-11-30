@@ -51,6 +51,8 @@ class Combat:
         self.combo_step = 0
         self.combo_timer = 0.0
         self.burst_gauge = 0.0
+        self.burst_gain_mult = 1.0
+        self.fire_cd_bonus = 0.0
         self.burst_lines = []
         self.burst_ghosts = []
         self.counter_left = 0.0
@@ -59,7 +61,7 @@ class Combat:
         self.backstab_ready = False
 
     def gain_burst(self, amount):
-        self.burst_gauge = min(100.0, self.burst_gauge + amount)
+        self.burst_gauge = min(100.0, self.burst_gauge + amount * self.burst_gain_mult)
 
     @property
     def counter_active(self):

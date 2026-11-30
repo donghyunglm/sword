@@ -39,7 +39,8 @@ class ElementSkill:
         combat.trail = None
         combat.auto_echo_timer = None
         self.timer = 0.0
-        self.cooldown = 2.5 if combat.skill_element == "fire" else 3.0
+        fire_cd = max(1.6, 2.5 - getattr(combat, "fire_cd_bonus", 0.0))
+        self.cooldown = fire_cd if combat.skill_element == "fire" else 3.0
         if bonus:
             combat.counter_charges -= 1
             combat.player.cooldown = 0
