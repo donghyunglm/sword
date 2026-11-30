@@ -88,6 +88,8 @@ STAGES = [
 
 from encounters import configure
 configure(STAGES)
+# 중앙 얼음 장벽은 녹이면 직진, 화살이 없으면 아래로 우회할 수 있다.
+STAGES[8]['walls'] = [[405, 110, 210, 95]]
 
 
 class CampaignArena(Arena):

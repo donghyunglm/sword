@@ -641,6 +641,7 @@ class CampaignGame(LegacyGame):
         c = self.combat
         if self._boss and type(self._boss) is FinalDragon:
             self._boss.elements = ["soul"] + self.owned_elements
+        self.room.prepare(self)
         c.update(dt, movement)
         self.room.update(self, dt)
         self.bag["arrow_bundle"] = c.arrows

@@ -111,6 +111,19 @@ class CampaignRenderer(Renderer):
             for _, device, _ in game.room.controls:
                 if device.hp > 0:
                     self.text('E 장치 해제', device.pos.x - 42, device.pos.y + 45, 14, CYAN)
+            if game.room.ice_wall and not game.room.ice_wall.opened:
+                self.image('obstacle_ice_wall', 560, 470, 100, 240)
+                self.text('불로 녹이기 / 아래로 우회', 465, 610, 14, GOLD)
+            for shelter in game.room.shelters:
+                circle(shelter, 75, CYAN, 80)
+                self.text('쉼터', shelter.x - 18, shelter.y + 45, 14, CYAN)
+            if game.room.blizzard:
+                self.text('눈보라 · 쉼터에서 이동 회복', 700, 555, 16, (170, 220, 245))
+                for i in range(24):
+                    snow = Vec(60 + (i * 47 + self.visual_time * 150) % 1000, 125 + (i * 83) % 490)
+                    circle(snow, 2, (200, 230, 255), 110, True)
+            if game.index == 7 and game.frozen_gate and not game.frozen_gate.opened:
+                self.text('화살 부족 시 E 보충', 290, 225, 14, GOLD)
             for kind, pos in getattr(game, 'pending_wave', []):
                 circle(pos, 28, GOLD, 180)
                 self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
