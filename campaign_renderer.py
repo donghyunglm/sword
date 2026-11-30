@@ -7,8 +7,8 @@ from renderer import Renderer, rect, circle, line, WHITE, INK, GOLD, CYAN, MUTED
 from geometry import Vec
 from campaign import HUB_FACILITIES
 from campaign_data import REGIONS
-from items import RECIPES, ITEMS, name
-from quickbar import slot_at, entry_position
+from items import RECIPES, ITEMS, GEAR, GEAR_SLOTS, name, describe
+from quickbar import slot_at, gear_slot_at, GEAR_SLOT_POSITIONS as GEAR_SLOT_POS, entry_position
 from interactions import FORGE_DROP_POS, FORGE_HIT_POS, forge_spark_age
 from loot import visible, landed, display_position
 
@@ -290,7 +290,12 @@ class CampaignRenderer(Renderer):
             elif game.paused and not game.inventory_open:
                 self.shade()
                 self.center('일시 정지 · Enter 계속 · R 재도전 · H 거점 · Q 타이틀', 380, 23)
-        if game.inventory_open: self.inventory(game)
+        if game.inventory_open:
+            self.inventory(game)
+        if not game.drag:
+            token = self.hovered_token(game)
+            if token:
+                self.draw_tooltip(game, token)
 
     def cutscene(self, game):
         cs = game.cutscene
@@ -461,26 +466,136 @@ class CampaignRenderer(Renderer):
             if token == 'item:healing_potion':
                 self.text(str(game.bag.get('healing_potion', 0)), x + 9, 592, 14, GOLD)
 
+    def hovered_token(self, game):
+        pos = getattr(game, 'pointer_pos', None)
+        if pos is None:
+            return None
+        if game.inventory_open:
+            slot = slot_at(pos)
+            if slot is not None and game.quickslots[slot]:
+                return game.quickslots[slot]
+            gslot = gear_slot_at(pos)
+            if gslot is not None:
+                return 'item:' + GEAR_SLOTS[gslot][0]
+            for i, (kind, key) in enumerate(game.inventory_entries()):
+                point = entry_position(i)
+                if abs(pos.x - point.x) < 52 and abs(pos.y - point.y) < 48:
+                    return kind + ':' + key
+            return None
+        if game.mode == 'forge':
+            for i, recipe in enumerate(RECIPES):
+                y = 475 - i * 150
+                if 80 <= pos.x <= 255 and y - 55 <= pos.y <= y + 65:
+                    return 'item:' + recipe['result']
+            recipe = RECIPES[game.recipe_index]
+            for i, key in enumerate(recipe['cost']):
+                x = 350 + i * 195
+                if x - 40 <= pos.x <= x + 40 and 425 <= pos.y <= 512:
+                    return 'item:' + key
+            for i, (kind, key) in enumerate(game.inventory_entries()):
+                x, y = 747 + i % 4 * 86, 515 - i // 4 * 80
+                if abs(pos.x - x) <= 36 and abs(pos.y - y) <= 35:
+                    return kind + ':' + key
+            return None
+        if game.mode == 'play' and not game.paused:
+            slot = slot_at(pos)
+            if slot is not None and game.quickslots[slot]:
+                return game.quickslots[slot]
+        return None
+
+    def draw_tooltip(self, game, token):
+        key = token.split(':', 1)[1] if ':' in token else ''
+        info = describe(token, equipped=(key in getattr(game, 'equipped', ())))
+        if not info:
+            return
+        from ctypes import byref, c_int
+        lines = [(info['title'] + f"  [{info['category']}]", 16, GOLD), (info['desc'], 14, WHITE)]
+        for stat in info['stats']:
+            lines.append(('· ' + stat, 14, CYAN))
+        lines.append((info['hint'], 14, MUTED))
+        max_w = 240
+        for text, size, _ in lines:
+            w, h = c_int(), c_int()
+            p.TTF_SizeUTF8(self.fonts[size].font, text.encode('utf-8'), byref(w), byref(h))
+            max_w = max(max_w, w.value + 28)
+        box_w = min(460, max_w)
+        box_h = 22 + len(lines) * 24
+        pos = game.pointer_pos
+        bx = pos.x + 18 if pos.x + 18 + box_w <= 1104 else max(16, pos.x - box_w - 14)
+        by = pos.y - box_h - 12 if pos.y - box_h - 12 >= 18 else min(742 - box_h, pos.y + 18)
+        rect(bx, by, box_w, box_h, (11, 17, 26), 245)
+        rect(bx, by, box_w, box_h, GOLD if info['equipped'] else CYAN, 225, filled=False)
+        cursor_y = by + box_h - 22
+        for text, size, color in lines:
+            self.text(text, bx + 14, cursor_y, size, color)
+            cursor_y -= 24
+
     def inventory(self, game):
         self.shade()
-        rect(70, 110, 980, 445, INK)
+        rect(70, 106, 980, 456, INK, 245)
+        rect(70, 106, 980, 456, (78, 96, 112), 200, filled=False)
         self.item_bar(game)
-        self.text('아이템을 집어서 1~5 슬롯에 놓으세요', 355, 608, 23, GOLD)
-        self.center('보관함 / 인벤토리', 523, 26, GOLD)
+        self.text('아이템을 1~5 슬롯에 드래그 · 마우스를 올리면 상세 능력치 표시', 345, 608, 18, GOLD)
+        # 왼쪽: 캐릭터 외형 프리뷰 + 전용 장비 장착 칸 3슬롯 + 스탯 요약
+        rect(84, 152, 280, 392, (16, 24, 34), 240)
+        rect(84, 152, 280, 392, (88, 104, 118), 180, filled=False)
+        self.text('장비 장착 · 캐릭터', 142, 524, 20, GOLD)
+        rect(144, 384, 160, 120, (10, 16, 24), 240)
+        rect(144, 384, 160, 120, (70, 92, 108), 180, filled=False)
+        preview_pos = Vec(224, 434)
+        self.draw_gear_back(game, preview_pos, scale=1.55)
+        self.bank.draw('player', preview_pos, self.visual_time, Vec(0, -1), 'idle', scale=1.55)
+        self.draw_gear_front(game, preview_pos, Vec(1, 0), scale=1.55)
+        for i, (gear_key, slot_label) in enumerate(GEAR_SLOTS):
+            pt = GEAR_SLOT_POS[i]
+            owned = game.bag.get(gear_key, 0) > 0
+            wearing = gear_key in game.equipped
+            border = GOLD if wearing else CYAN if owned else (72, 86, 98)
+            rect(pt.x - 33, pt.y - 33, 66, 66, (22, 34, 46) if wearing else (12, 20, 28), 240)
+            rect(pt.x - 33, pt.y - 33, 66, 66, border, 230, filled=False)
+            if owned:
+                self.image(gear_key, pt.x, pt.y + 3, 46, 46)
+                self.text('착용' if wearing else '장착', pt.x - 14, pt.y - 25, 14, GOLD if wearing else MUTED)
+            else:
+                self.text(slot_label, pt.x - 14, pt.y, 14, MUTED)
+            self.text(slot_label, pt.x - 14, pt.y + 42, 14, GOLD if wearing else MUTED)
+        # 현재 적용 능력치 요약
+        p_actor = game.combat.player
+        gloves = 'heatproof_gloves' in game.equipped
+        coat = 'fur_leather_coat' in game.equipped
+        amulet = 'magic_resist_amulet' in game.equipped
+        stat_rows = (
+            ('이동 속도', f"{int(round(p_actor.speed))}" + (' (+10%)' if coat else ''), coat),
+            ('잔상 범위', f"{int(round(p_actor.slash_radius))}px" + (' (+6)' if gloves else ''), gloves),
+            ('화염·마법 저항', f"{'50%' if gloves else '0%'} / {'50%' if amulet else '0%'}", gloves or amulet),
+            ('Q 잔영 충전', '125%' if amulet else '100%', amulet),
+        )
+        for idx, (label, val, active) in enumerate(stat_rows):
+            sy = 262 - idx * 27
+            self.text(label, 98, sy, 14, MUTED)
+            self.text(val, 224, sy, 14, CYAN if active else WHITE)
+        # 오른쪽: 보관함 / 소지품 그리드
+        self.text('보관함 / 소지품', 635, 524, 23, GOLD)
         for i, (kind, key) in enumerate(game.inventory_entries()):
             pos = entry_position(i)
             x, y = pos.x, pos.y
-            rect(x - 52, y - 40, 104, 90, CYAN if i == game.inventory_selected else MUTED, 80)
-            self.shortcut_image(kind + ':' + key, x, y + 5, 64)
-            label = name(key) + ' ' + str(game.bag[key]) if kind == 'item' else {'1': '기본 검', '2': '냉기 검', '3': '파쇄 검'}[key]
-            self.text(label, x - 55, y - 58, 14, GOLD)
-        self.center('I / Esc 닫기 · 슬롯끼리 드래그하면 교환 · 슬롯 우클릭은 등록 해제', 145, 16)
-        self.center('장비는 클릭해 착용 · 재료는 대장간에서 제작', 115, 16, MUTED)
+            wearing = kind == 'item' and key in game.equipped
+            bg_col = GOLD if wearing else CYAN if i == game.inventory_selected else MUTED
+            rect(x - 50, y - 38, 100, 86, bg_col, 75 if wearing else 55)
+            rect(x - 50, y - 38, 100, 86, GOLD if wearing else (90, 110, 122), 200, filled=False)
+            self.shortcut_image(kind + ':' + key, x, y + 6, 56)
+            if wearing:
+                rect(x + 4, y + 26, 44, 18, INK, 225)
+                self.text('착용', x + 12, y + 35, 14, GOLD)
+            label = name(key) + (' ' + str(game.bag[key]) if game.bag[key] > 1 else '') if kind == 'item' else {'1': '기본 검', '2': '냉기 검', '3': '파쇄 검'}[key]
+            self.text(label, x - 48, y - 54, 14, GOLD if wearing else WHITE)
+        self.center('I / Esc 닫기 · 장비 칸/장비 클릭으로 착용·해제 · 슬롯 드래그로 단축키 등록', 124, 16, MUTED)
         if game.drag:
             pos = game.pointer_pos
             self.ui('slot_selected', pos.x, pos.y, 60, 60)
             self.shortcut_image(game.drag['token'], pos.x, pos.y, 45, skill_icon=True)
-        if game.toast_left > 0: self.center(game.toast, 85, 16, GOLD)
+        if game.toast_left > 0:
+            self.pill(game.toast, 560, 84, 16, GOLD, GOLD, INK, 220, pad_x=18, pad_y=6)
 
     def release(self, game, pos, button):
         if not game.inventory_open or button != 1: return False
@@ -507,15 +622,19 @@ class CampaignRenderer(Renderer):
             if slot is not None:
                 if game.begin_drag(game.quickslots[slot], slot): game.drag['start'] = pos
                 return True
+            gslot = gear_slot_at(pos)
+            if gslot is not None:
+                game.toggle_gear(GEAR_SLOTS[gslot][0])
+                return True
             for i, entry in enumerate(game.inventory_entries()):
                 point = entry_position(i)
-                if abs(pos.x - point.x) < 55 and abs(pos.y - point.y) < 55:
+                if abs(pos.x - point.x) < 52 and abs(pos.y - point.y) < 48:
                     game.inventory_selected = i
                     token = entry[0] + ':' + entry[1]
-                    if game.begin_drag(token):
+                    if entry[0] == 'item' and entry[1] in GEAR:
+                        game.toggle_gear(entry[1])
+                    elif game.begin_drag(token):
                         game.drag.update(entry=i, start=pos)
-                    elif entry[0] == 'item' and entry[1] in ('heatproof_gloves', 'fur_leather_coat', 'magic_resist_amulet'):
-                        game.use_inventory(i)
                     return True
             return True
         if button != 1: return False
