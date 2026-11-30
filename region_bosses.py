@@ -62,36 +62,87 @@ class RegionBoss(FinalDragon):
         self.next_element = self.shield_element
         self.elements = [self.shield_element]
         self.shots = []
+        self.volley_count = 0
+        self.move_speed = 110.0 if variant == "knight" else 74.0
+
+    def _attack_pool(self):
+        if self.sprite_key == "fire_guardian":
+            return ["lunge", "nova", "eruption"] if self.phase == 2 else ["lunge", "nova"]
+        if self.sprite_key == "ice_guardian":
+            return ["lunge", "fan", "pillars"] if self.phase == 2 else ["lunge", "fan"]
+        return ["lunge", "wave"]
+
+    def _fire_nova(self, offset=0.0):
+        for i in range(8):
+            theta = i * math.tau / 8 + offset
+            direction = Vec(math.cos(theta), math.sin(theta))
+            self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 185,
+                                          radius=11, kind="ember"))
+
+    def _fire_ice_fan(self, player, spread_offset=0.0):
+        aim = player.pos - self.pos
+        base = (math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2) + spread_offset
+        half = 3 if self.phase == 2 else 2
+        for step in range(-half, half + 1):
+            theta = base + step * 0.22
+            direction = Vec(math.cos(theta), math.sin(theta))
+            self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 220,
+                                          radius=11, kind="frost"))
+
+    def _fire_knight_wave(self, player):
+        aim = player.pos - self.pos
+        base = math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2
+        half = 2 if self.phase == 2 else 1
+        for step in range(-half, half + 1):
+            theta = base + step * 0.18
+            direction = Vec(math.cos(theta), math.sin(theta))
+            self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 255,
+                                          radius=11, kind="ember"))
+
+    def _spawn_zone_pattern(self, player, arena, kind, count):
+        b = arena.bounds
+        for i in range(count):
+            if i == 0:
+                target = player.pos
+            else:
+                angle = i * math.tau / max(1, count - 1) + (self.cycles * 0.4)
+                raw = player.pos + Vec(math.cos(angle) * 115, math.sin(angle) * 115)
+                target = Vec(max(b.x + 55, min(b.x + b.w - 55, raw.x)),
+                             max(b.y + 55, min(b.y + b.h - 55, raw.y)))
+            self.spawn_hazard(target, radius=54, warn=0.72, active=0.25, kind=kind, delay=i * 0.18)
 
     def update(self, dt, player, arena, others=()):
         previous = self.state
         super().update(dt, player, arena, others)
+        if self.state == "recover" and previous == "charge" and self.sprite_key == "fire_guardian" and self.phase == 2:
+            self._fire_nova(0.2)
         if self.state == "attack" and previous != "attack":
+            self.volley_count = 1
             if self.sprite_key == "ice_guardian":
-                self.attack = "fan"
-                aim = player.pos - self.pos
-                base = math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2
-                for step in (-2, -1, 0, 1, 2):
-                    theta = base + step * 0.24
-                    direction = Vec(math.cos(theta), math.sin(theta))
-                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 215,
-                                                  radius=11, kind="frost"))
+                if self.attack == "pillars":
+                    self._spawn_zone_pattern(player, arena, "ice", 4)
+                    self.timer = 0.95
+                else:
+                    self.attack = "fan"
+                    self._fire_ice_fan(player)
             elif self.sprite_key == "knight":
                 self.attack = "wave"
-                aim = player.pos - self.pos
-                base = math.atan2(aim.y, aim.x) if aim.length() else -math.pi / 2
-                for step in (-1, 0, 1):
-                    theta = base + step * 0.18
-                    direction = Vec(math.cos(theta), math.sin(theta))
-                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 250,
-                                                  radius=11, kind="ember"))
+                self._fire_knight_wave(player)
             else:
-                self.attack = "nova"
-                for i in range(8):
-                    theta = i * math.tau / 8 + (self.cycles % 2) * 0.22
-                    direction = Vec(math.cos(theta), math.sin(theta))
-                    self.shots.append(Projectile(self.pos + direction * (self.radius + 14), direction * 175,
-                                                  radius=11, kind="ember"))
+                if self.attack == "eruption":
+                    self._spawn_zone_pattern(player, arena, "fire", 3)
+                    self.timer = 0.9
+                else:
+                    self.attack = "nova"
+                    self._fire_nova((self.cycles % 2) * 0.22)
+        elif self.state == "attack" and self.volley_count == 1 and self.attack_elapsed >= 0.32:
+            self.volley_count = 2
+            if self.sprite_key == "fire_guardian" and self.attack == "nova":
+                self._fire_nova((self.cycles % 2) * 0.22 + 0.39)
+            elif self.sprite_key == "ice_guardian" and self.attack == "fan":
+                self._fire_ice_fan(player, 0.11)
+            elif self.sprite_key == "knight" and self.attack == "wave":
+                self._fire_knight_wave(player)
 
     def threatens(self, pos):
         return False
