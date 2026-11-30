@@ -105,6 +105,9 @@ class CampaignRenderer(Renderer):
             if game.frozen_gate:
                 self.image('thawed_gate' if game.frozen_gate.opened else 'frozen_gate', game.frozen_gate.pos.x, game.frozen_gate.pos.y, 140, 100)
             self.scene(game)
+            for kind, pos in getattr(game, 'pending_wave', []):
+                circle(pos, 28, GOLD, 180)
+                self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
             self.hud(game)
             if game.mode == 'victory':
                 self.shade()

@@ -86,6 +86,10 @@ STAGES = [
 ]
 
 
+from encounters import configure
+configure(STAGES)
+
+
 class CampaignArena(Arena):
     def __init__(self, data):
         super().__init__([Rect(*wall) for wall in data.get("walls", [])])

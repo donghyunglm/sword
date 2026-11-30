@@ -15,6 +15,7 @@ from items import ITEMS, RECIPES, GEAR, name
 from quickbar import DEFAULT_SLOTS, LEGACY_SLOTS, ASSIGNABLE
 from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hit_count
 from loot import OPEN_DELAY, PICKUP_TIME, PICKUP_CONTACT, landed, landing_position
+from encounters import spawn_position
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
@@ -129,6 +130,7 @@ class CampaignGame(LegacyGame):
         self._apply_gear()
         self.mode, self.paused, self.inventory_open, self.storage_open, self.in_hub = "play", False, False, False, False
         self.wave_index, self.gate_open = 0, False
+        self.pending_wave, self.wave_wait = [], 0.0
         self.goal, self.banner_left = data["goal"], 5
         self.toast, self.toast_left = data.get("story", ""), 5
         self.hazard_timer, self.hazard_active, self.hazard_marker = 4.5, 0, None
@@ -647,10 +649,7 @@ class CampaignGame(LegacyGame):
             self.collected.add(self.stage["id"] + ":gate")
             self.tell("불화살로 얼음문이 녹았습니다!", 4)
             self.persist("play")
-        while self.wave_index < len(self.stage["waves"]) and c.elapsed >= self.stage["waves"][self.wave_index][0]:
-            for kind, x, y in self.stage["waves"][self.wave_index][1]:
-                c.spawn(kind, Vec(x, y))
-            self.wave_index += 1
+        self.update_waves(dt)
         if self.training and len(c.enemies) < 3:
             c.spawn("wolf", Vec(300, 480))
         self._hazards(dt)
@@ -661,12 +660,31 @@ class CampaignGame(LegacyGame):
             return
         required = all(not box["required"] or box["id"] in self.collected for box in self.chests)
         melted = not self.frozen_gate or self.frozen_gate.opened
-        if not self.training and not c.enemies and self.wave_index == len(self.stage["waves"]) and required and melted and not self.drops:
+        if not self.training and not c.enemies and not self.pending_wave and self.wave_index == len(self.stage["waves"]) and required and melted and not self.drops:
             if not self.gate_open:
                 self.gate_open = True
                 self.tell("길이 열렸습니다. 출구로 이동하세요.", 4)
             if c.player.pos.distance(Vec(*self.stage["exit"])) < 35:
                 self.enter_gate()
+
+    def update_waves(self, dt):
+        c = self.combat
+        if self.pending_wave:
+            self.wave_wait -= dt
+            if self.wave_wait <= 0:
+                for kind, pos in self.pending_wave:
+                    c.spawn(kind, pos)
+                self.pending_wave = []
+                self.wave_index += 1
+            return
+        if c.enemies or self.wave_index >= len(self.stage['waves']):
+            return
+        occupied = []
+        for kind, x, y in self.stage['waves'][self.wave_index][1]:
+            pos = spawn_position(c.arena, Vec(x, y), c.player.pos, 20, occupied)
+            self.pending_wave.append((kind, pos)); occupied.append(pos)
+        self.wave_wait = .85
+        self.tell(f"적 접근 {self.wave_index + 1}/{len(self.stage['waves'])} · 진입 지점을 확인하세요.", 1.3)
 
     def _hazards(self, dt):
         hazard = self.stage.get("hazards")
