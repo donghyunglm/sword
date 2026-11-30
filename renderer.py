@@ -456,7 +456,7 @@ class Renderer:
         for _, actor in actors:
             if isinstance(actor, Rect):
                 if not hasattr(game, "bag") or game.stage.get("draw_walls"):
-                    self.obstacle(game.stage.get("theme", "forest"), actor)
+                    self.obstacle(game.stage.get("obstacle_theme", game.stage.get("theme", "forest")), actor)
                 continue
             is_player = actor is combat.player
             kind = "player" if is_player else actor.kind
