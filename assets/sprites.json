@@ -744,5 +744,66 @@
       "up": 3
     },
     "loop": false
+  },
+  "supply_opening": {
+    "file": "campaign/interactions/supply_opening.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 6,
+    "fps": 10,
+    "draw_width": 70,
+    "draw_height": 65,
+    "offset_y": 0,
+    "loop": false
+  },
+  "jewel_opening": {
+    "file": "campaign/interactions/jewel_opening.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 6,
+    "fps": 10,
+    "draw_width": 70,
+    "draw_height": 65,
+    "offset_y": 0,
+    "loop": false
+  },
+  "hero_pickup": {
+    "file": "campaign/interactions/hero_pickup.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 6,
+    "fps": 12.5,
+    "draw_width": 84,
+    "draw_height": 84,
+    "offset_y": 9,
+    "loop": false,
+    "direction_rows": {
+      "down": 0,
+      "left": 1,
+      "right": 2,
+      "up": 3
+    }
+  },
+  "forge_sparks": {
+    "file": "campaign/interactions/forge_sparks.png",
+    "frame_width": 128,
+    "frame_height": 128,
+    "frames": 6,
+    "fps": 20,
+    "draw_width": 60,
+    "draw_height": 60,
+    "offset_y": 0,
+    "loop": false
+  },
+  "hero_forge": {
+    "file": "campaign/interactions/hero_forge.png",
+    "frame_width": 200,
+    "frame_height": 200,
+    "frames": 8,
+    "fps": 10,
+    "draw_width": 88,
+    "draw_height": 88,
+    "offset_y": 6,
+    "loop": true
   }
 }
