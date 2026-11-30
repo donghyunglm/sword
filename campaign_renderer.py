@@ -152,6 +152,15 @@ class CampaignRenderer(Renderer):
                 circle(pos, 28, GOLD, 180)
                 self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
             self.hud(game)
+            if game.mode == 'play' and game.index == 0 and getattr(game, 'tutorial_step', 3) < 3 and game.toast_left <= 0:
+                hints = (
+                    '1/3  적 가까이에서 Space로 대시해 잔상 경로를 남기세요',
+                    '2/3  적이 경로에 걸릴 때 좌클릭으로 잔상을 발동하세요',
+                    '3/3  2마리 이상을 한 경로에 모아 베면 즉시 재대시됩니다!',
+                )
+                rect(345, 595, 540, 34, INK, 215)
+                rect(345, 595, 540, 34, CYAN, 190, filled=False)
+                self.text(hints[game.tutorial_step], 362, 612, 16, GOLD)
             if game.mode == 'victory':
                 self.shade()
                 rect(240, 165, 640, 420, INK, 242)

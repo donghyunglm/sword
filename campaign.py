@@ -48,6 +48,7 @@ class CampaignGame(LegacyGame):
         self.pickup = None
         self.chest_ages = {}
         self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        self.tutorial_step = 0
         self._stage_kills = 0
         self._stage_parries = 0
 
@@ -97,6 +98,7 @@ class CampaignGame(LegacyGame):
         self.forge_job = self.forge_drop = None
         self.quickslots = list(DEFAULT_SLOTS)
         self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        self.tutorial_step = 0
         self.training = self.trial = False
         self.bag = {"healing_potion": 2}
         self.equipped, self.collected, self.opened = set(), set(), set()
@@ -662,6 +664,13 @@ class CampaignGame(LegacyGame):
             self._stage_parries = c.parry_count
         if c.max_hits > self.stats["max_chain"]:
             self.stats["max_chain"] = c.max_hits
+        if self.index == 0 and self.tutorial_step < 3:
+            if self.tutorial_step == 0 and c.trail is not None:
+                self.tutorial_step = 1
+            if self.tutorial_step == 1 and any(s.style == "chain" for s in c.slashes):
+                self.tutorial_step = 2
+            if c.max_hits >= 2:
+                self.tutorial_step = 3
         self.bag["arrow_bundle"] = c.arrows
         for corpse in self.corpses:
             corpse[1] += dt

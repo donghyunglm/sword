@@ -43,9 +43,10 @@ class BossPatternTests(unittest.TestCase):
         knight = RegionBoss(1, Vec(560, 400), "knight")
         knight.direction = Vec(0, -1)
         c.enemies = [knight]
-        # Rear origin (above knight who faces down) deals 2 shield damage
+        # Rear origin (above knight who faces down) deals 2 shield damage and emits callout
         c.hit_enemy(knight, "soul", Vec(560, 490))
         self.assertEqual(knight.shield_hp, 6)
+        self.assertTrue(any(kind == "rear_break" for kind, _ in c.events))
 
     def test_final_dragon_never_repeats_same_attack_three_times(self):
         boss = FinalDragon(1, Vec(560, 460))
@@ -53,6 +54,23 @@ class BossPatternTests(unittest.TestCase):
         history = [boss._choose_attack() for _ in range(40)]
         for a, b, c in zip(history, history[1:], history[2:]):
             self.assertFalse(a == b == c)
+
+    def test_tutorial_progression_and_stats_tracking(self):
+        from campaign import CampaignGame
+        g = CampaignGame('.cache/unused-tutorial-test.json')
+        g.start_trial(0)
+        self.assertEqual(g.tutorial_step, 0)
+        g.combat.dash(Vec(1, 0))
+        g.update(0.25)
+        self.assertEqual(g.tutorial_step, 1)
+        g.combat.slash()
+        g.update(0.05)
+        self.assertEqual(g.tutorial_step, 2)
+        g.combat.max_hits = 3
+        g.update(0.05)
+        self.assertEqual(g.tutorial_step, 3)
+        self.assertEqual(g.stats["max_chain"], 3)
+        self.assertGreater(g.stats["play_time"], 0)
 
 
 if __name__ == "__main__":

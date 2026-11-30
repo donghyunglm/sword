@@ -88,6 +88,7 @@ class Combat:
         if getattr(enemy, "sprite_key", "") == "knight" and enemy.shield_hp > 0 and from_behind:
             enemy.shield_hp = max(0, enemy.shield_hp - 2)
             enemy.flash = 0.14
+            self.events.append(("rear_break", enemy.pos))
             if enemy.shield_hp == 0:
                 enemy.break_shield()
             landed = False
@@ -388,6 +389,8 @@ class Combat:
             if getattr(enemy, "shots", None):
                 self.projectiles.extend(enemy.shots)
                 enemy.shots.clear()
+            if previous_state == "charge" and getattr(enemy, "wall_stunned", False):
+                self.events.append(("boar_stun", enemy.pos))
             if enemy.kind in ("guardian", "knight", "dragon") and enemy.state != previous_state:
                 if enemy.kind == "dragon" and enemy.state == "attack" and enemy.attack == "breath":
                     self.events.append(("boss_breath", enemy.pos))

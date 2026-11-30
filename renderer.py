@@ -119,7 +119,7 @@ class Renderer:
     def consume(self, events):
         for kind, pos in events:
             if kind in ("hit", "kill", "hurt", "recharge", "open", "crystal_break", "terminal_on", "element_ice", "element_fire",
-                        "boss_impact", "boss_breath", "boss_hit", "production", "beacon_hit",
+                        "boss_impact", "boss_breath", "boss_hit", "production", "beacon_hit", "boar_stun", "rear_break",
                         "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
@@ -128,10 +128,10 @@ class Renderer:
                 self.shake = max(self.shake, 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
                 self.hitstop = max(self.hitstop, 0.035)
-            if kind in ("parry_success", "backstab", "shield_break"):
-                self.shake = 0.18
-                self.impact_flash = 0.09
-                self.hitstop = max(self.hitstop, 0.055)
+            if kind in ("parry_success", "backstab", "shield_break", "boar_stun", "rear_break"):
+                self.shake = max(self.shake, 0.16)
+                self.impact_flash = max(self.impact_flash, 0.08)
+                self.hitstop = max(self.hitstop, 0.05)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
                 self.impact_flash = 0.13 if kind != "boss_hit" else 0.08
         events.clear()
@@ -559,13 +559,17 @@ class Renderer:
                      FROST if kind == "frost" else SHATTER if kind == "weapon_switch" else
                      GOLD if kind == "recharge" else CYAN)
             alpha = int(max(0, 1 - age / 0.7) * 240)
-            if kind in ("parry_ready", "parry_success", "shield_break", "shield_hit", "backstab"):
-                color = GOLD if kind in ("parry_success", "backstab") else SOUL
+            if kind in ("parry_ready", "parry_success", "shield_break", "shield_hit", "backstab", "boar_stun", "rear_break"):
+                color = GOLD if kind in ("parry_success", "backstab", "boar_stun", "rear_break") else SOUL
                 circle(pos, 25 + age * 100, color, alpha)
                 if kind == "parry_success":
                     self.text("PARRY!", pos.x - 40, pos.y + 65, 23, GOLD)
                 if kind == "backstab":
                     self.text("배후 일격 +3", pos.x - 45, pos.y + 80, 20, GOLD)
+                if kind == "boar_stun":
+                    self.text("바위 충돌 · 약점 개방!", pos.x - 82, pos.y + 65, 18, GOLD)
+                if kind == "rear_break":
+                    self.text("배후 방패 파쇄!", pos.x - 62, pos.y + 68, 18, GOLD)
             if kind == "element_ice" and (game.index == 15 or getattr(game, "modern_combat", False)):
                 for j in range(4):
                     angle = j * math.tau / 4 + age
