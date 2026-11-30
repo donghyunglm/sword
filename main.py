@@ -375,7 +375,10 @@ def main(argv=None):
                             game.exit_to_title()
                     elif game.mode == "victory" and key in (pico.SDLK_RETURN, pico.SDLK_q):
                         game.exit_to_title()
-            accumulator += dt
+            if renderer.hitstop > 0 and not args.smoke_test:
+                accumulator = 0.0
+            else:
+                accumulator += dt
             while accumulator >= C.FIXED_DT:
                 if not args.smoke_test:
                     if game.mode == "play":

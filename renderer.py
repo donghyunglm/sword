@@ -81,6 +81,7 @@ class Renderer:
         self.debug = False
         self.audio_enabled = True
         self.shake = 0.0
+        self.hitstop = 0.0
         self.impact_flash = 0.0
         self.animation_starts = {}
         self.visual_time = 0
@@ -123,9 +124,14 @@ class Renderer:
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
                 self.shake = 0.18
-            if kind in ("parry_success", "backstab"):
+            if kind == "chain_hit":
+                self.shake = max(self.shake, 0.06)
+            if kind in ("recharge", "kill", "boss_hit"):
+                self.hitstop = max(self.hitstop, 0.035)
+            if kind in ("parry_success", "backstab", "shield_break"):
                 self.shake = 0.18
                 self.impact_flash = 0.09
+                self.hitstop = max(self.hitstop, 0.055)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
                 self.impact_flash = 0.13 if kind != "boss_hit" else 0.08
         events.clear()
@@ -133,6 +139,7 @@ class Renderer:
     def tick(self, dt):
         self.visual_time += dt
         self.shake = max(0, self.shake - dt)
+        self.hitstop = max(0, self.hitstop - dt)
         self.impact_flash = max(0, self.impact_flash - dt)
         for item in self.effects:
             item[2] += dt
@@ -358,13 +365,26 @@ class Renderer:
             visible = trail.visible_points()
             if (game.index == 15 or getattr(game, "modern_combat", False)) and len(visible) > 7:
                 visible = [visible[round(i * (len(visible) - 1) / 6)] for i in range(7)]
+            slash_reach = combat.player.slash_radius * (1.3 if combat.prism else 1.0)
+            locked_enemies = [] if trail_fx else [
+                e for e in combat.enemies
+                if e.hp > 0 and any(pt.distance(e.pos) <= slash_reach + e.radius for pt in trail.points)
+            ]
+            multi_ready = len(locked_enemies) >= 2
+            lock_color = GOLD if multi_ready else CYAN
+            pulse = 3 * math.sin(self.visual_time * 16)
+            for target in locked_enemies:
+                circle(target.pos, target.radius + 9 + pulse, lock_color, 210)
             for i, pos in enumerate(visible):
                 fade = int(alpha * (0.3 + 0.7 * (i + 1) / len(visible)))
+                point_ready = not trail_fx and any(pos.distance(e.pos) <= slash_reach + e.radius for e in locked_enemies)
+                if point_ready:
+                    circle(pos, 26 + pulse, lock_color, min(215, fade + 60))
                 if trail_fx:
                     circle(pos, 30, trail_color, min(200, fade + 30))
                     circle(pos, 18, trail_color, min(125, fade), True)
                 self.actor("player", pos, trail.direction, ghost=True,
-                           alpha=fade // 2 if trail_fx else fade)
+                           alpha=fade // 2 if trail_fx else min(245, fade + 40 if point_ready else fade))
                 if trail_fx == "fire":
                     for j in range(3):
                         x = pos.x - 14 + j * 14
@@ -377,6 +397,9 @@ class Renderer:
                         tip = Vec(x, pos.y + 22 + ((i + j) % 2) * 7)
                         line(Vec(x - 4, pos.y + 5), tip, FROST, min(220, fade + 40))
                         line(tip, Vec(x + 4, pos.y + 5), FROST, min(220, fade + 40))
+            if multi_ready and visible:
+                mid = visible[len(visible) // 2]
+                self.text("연쇄 준비!", mid.x - 35, mid.y + 42, 16, GOLD)
         for enemy in combat.enemies:
             if enemy.state == "tell" and enemy.kind != "dragon":
                 color = RED if enemy.kind == "guardian" else GOLD

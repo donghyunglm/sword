@@ -257,6 +257,10 @@ class Combat:
                 if enemy.hp <= 0:
                     dead += 1
                     self.events.append(("kill", enemy.pos))
+                elif not boss_target:
+                    knock = (enemy.pos - slash.points[0]).normalized() * 14
+                    if knock.length():
+                        enemy.pos, _ = self.arena.move(enemy.pos, knock, enemy.radius)
         # 연결 단자는 같은 참격 경로에 두 개가 함께 놓여야 반응한다.
         touched = [d for d in self.devices if d.uid not in slash.hit_ids and touches(d.pos, d.radius)]
         slash.pending_links.update(d.uid for d in touched if d.link)
