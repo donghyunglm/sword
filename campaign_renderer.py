@@ -461,9 +461,19 @@ class CampaignRenderer(Renderer):
             if selected:
                 rect(x - 105, 288, 210, 34, CYAN, 220, filled=False)
             self.text(f"{i+1}. {region['name']}", x - 90, 305, 20, CYAN if selected else WHITE)
+            stage_ids = range(region['start'], region['end'] + 1)
+            s_count = sum(1 for sid in stage_ids if game.stage_ranks.get(str(sid)) == 'S')
+            total_rooms = region['end'] - region['start'] + 1
+            if s_count > 0 or cleared:
+                tag = f"S랭크 {s_count}/{total_rooms}" + (" · 재도전 가능" if cleared else "")
+                self.pill(tag, x, 266, 14, GOLD if s_count == total_rooms else CYAN,
+                          GOLD if s_count == total_rooms else (80, 110, 125), INK, 200, 8, 3)
         rect(80, 110, 960, 125, INK, 240)
-        self.center(game.region_reason(game.map_region) or '출발 가능 · Enter / 아래 버튼 클릭', 205, 23, GOLD)
-        self.center('출발하기', 155, 26, CYAN)
+        reason = game.region_reason(game.map_region)
+        is_replay = not reason and game.is_region_cleared(game.map_region)
+        prompt = reason or ('재도전 출발 · 잔영 파편 & S랭크 도전 (Enter / 클릭)' if is_replay else '출발 가능 · Enter / 아래 버튼 클릭')
+        self.center(prompt, 205, 23, GOLD)
+        self.center('재도전 출발' if is_replay else '출발하기', 155, 26, CYAN)
         rect(0, 46, 1120, 36, INK, 205)
         self.center('1~4 지역 선택 · Esc 거점으로', 64, 18)
 

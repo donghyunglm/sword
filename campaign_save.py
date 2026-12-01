@@ -51,6 +51,29 @@ def validate(data):
                               or any(k not in ("play_time", "kills", "max_chain", "parries", "deaths")
                                      or type(v) not in (int, float) or v < 0 for k, v in stats.items())):
         raise ValueError("통계 정보가 올바르지 않습니다.")
+    ranks = data.get("stage_ranks")
+    if ranks is not None and (not isinstance(ranks, dict)
+                              or any(not str(k).isdigit() or not 0 <= int(k) < 15 or v not in ("S", "A", "B")
+                                     for k, v in ranks.items())):
+        raise ValueError("랭크 기록이 올바르지 않습니다.")
+    w_levels = data.get("weapon_levels")
+    if w_levels is not None and (not isinstance(w_levels, dict)
+                                 or any(k not in ("1", "2", "3") or type(v) is not int or not 0 <= v <= 3
+                                        for k, v in w_levels.items())):
+        raise ValueError("무기 강화 정보가 올바르지 않습니다.")
+    seals = data.get("unlocked_seals")
+    if seals is not None and (not isinstance(seals, list)
+                              or any(s not in ("gale", "nova", "parry") for s in seals)):
+        raise ValueError("각인 해금 정보가 올바르지 않습니다.")
+    active_seal = data.get("active_seal")
+    if active_seal is not None and active_seal not in ("gale", "nova", "parry"):
+        raise ValueError("활성 각인 정보가 올바르지 않습니다.")
+    boss_rush = data.get("boss_rush")
+    if boss_rush is not None and (not isinstance(boss_rush, dict)
+                                  or any(k not in ("clears", "best_time", "best_damage")
+                                         or (v is not None and (type(v) not in (int, float) or v < 0))
+                                         for k, v in boss_rush.items())):
+        raise ValueError("보스 러시 기록이 올바르지 않습니다.")
     return data
 
 

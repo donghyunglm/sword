@@ -928,5 +928,8 @@
   },
   "echo_shard": {
     "file": "campaign/4_items/echo_shard.png"
+  },
+  "echo_dust": {
+    "file": "campaign/4_items/echo_dust.png"
   }
 }

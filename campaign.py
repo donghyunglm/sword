@@ -49,6 +49,13 @@ class CampaignGame(LegacyGame):
         self.pickup = None
         self.chest_ages = {}
         self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        self.stage_ranks = {}
+        self.weapon_levels = {"1": 0, "2": 0, "3": 0}
+        self.unlocked_seals = []
+        self.active_seal = None
+        self.boss_rush = {"clears": 0, "best_time": None, "best_damage": None}
+        self.replaying_region = None
+        self.last_clear_rank = None
         self.tutorial_step = 0
         self._stage_kills = 0
         self._stage_parries = 0
@@ -68,7 +75,10 @@ class CampaignGame(LegacyGame):
                 "element": self.combat.element, "bag": saved_bag, "equipped": sorted(self.equipped),
                 "cleared": list(self.cleared), "collected": sorted(self.collected), "opened": sorted(self.opened),
                 "quickslots": list(self.quickslots), "forge_job": copy.deepcopy(self.forge_job),
-                "forge_drop": self.forge_drop, "stats": dict(self.stats)}
+                "forge_drop": self.forge_drop, "stats": dict(self.stats),
+                "stage_ranks": dict(self.stage_ranks), "weapon_levels": dict(self.weapon_levels),
+                "unlocked_seals": list(self.unlocked_seals), "active_seal": self.active_seal,
+                "boss_rush": dict(self.boss_rush)}
 
     def persist(self, phase=None):
         if self.training or self.trial:
@@ -96,12 +106,29 @@ class CampaignGame(LegacyGame):
         base = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
         base.update(data.get("stats") or {})
         self.stats = base
+        self.stage_ranks = dict(data.get("stage_ranks") or {})
+        wl = {"1": 0, "2": 0, "3": 0}
+        wl.update(data.get("weapon_levels") or {})
+        self.weapon_levels = wl
+        self.unlocked_seals = list(data.get("unlocked_seals") or [])
+        self.active_seal = data.get("active_seal")
+        br = {"clears": 0, "best_time": None, "best_damage": None}
+        br.update(data.get("boss_rush") or {})
+        self.boss_rush = br
+        self.replaying_region = None
 
     def new_game(self, show_opening=False):
         self.forge_inputs, self.forge_last_click = {}, None
         self.forge_job = self.forge_drop = None
         self.quickslots = ['weapon:1', 'item:healing_potion', None, None, None]
         self.stats = {"play_time": 0.0, "kills": 0, "max_chain": 0, "parries": 0, "deaths": 0}
+        self.stage_ranks = {}
+        self.weapon_levels = {"1": 0, "2": 0, "3": 0}
+        self.unlocked_seals = []
+        self.active_seal = None
+        self.boss_rush = {"clears": 0, "best_time": None, "best_damage": None}
+        self.replaying_region = None
+        self.last_clear_rank = None
         self.tutorial_step = 0
         self.training = self.trial = False
         self.bag = {"healing_potion": 2}
@@ -208,7 +235,8 @@ class CampaignGame(LegacyGame):
                 self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), restored=True)
         self._boss = None
         boss = data.get("boss")
-        if boss and data['id'] + ':defeated' not in self.collected and data['id'] + ':boss' not in self.collected:
+        replaying_here = self.replaying_region == data["region"]
+        if boss and (replaying_here or (data['id'] + ':defeated' not in self.collected and data['id'] + ':boss' not in self.collected)):
             pos = Vec(*data.get("boss_pos", [560, 460]))
             if boss == "final_dragon":
                 enemy = FinalDragon(1, pos)
@@ -648,9 +676,10 @@ class CampaignGame(LegacyGame):
             return "대장간에서 불의 돌을 먼저 제작하세요."
         if region >= 3 and not self.bag.get("ice_stone"):
             return "대장간에서 얼음의 돌을 먼저 제작하세요."
-        if all(i in self.cleared for i in range(REGIONS[region]["start"], REGIONS[region]["end"] + 1)):
-            return "완료한 지역입니다."
         return ""
+
+    def is_region_cleared(self, region):
+        return all(i in self.cleared for i in range(REGIONS[region]["start"], REGIONS[region]["end"] + 1))
 
     def launch_region(self):
         reason = self.region_reason(self.map_region)
@@ -658,6 +687,12 @@ class CampaignGame(LegacyGame):
             self.tell(reason)
             return False
         region = REGIONS[self.map_region]
+        if self.is_region_cleared(self.map_region):
+            self.replaying_region = self.map_region
+            self.load_stage(region["start"], weapon=self.combat.player.weapon)
+            self.tell(f"[{region['name']}] 재도전 출발 · 잔영 파편과 S랭크를 노리세요!", 5)
+            return True
+        self.replaying_region = None
         index = next(i for i in range(region["start"], region["end"] + 1) if i not in self.cleared)
         if self.map_region in (1, 2, 3):
             chapter_key = f"chapter_seen:{self.map_region + 1}"
@@ -669,9 +704,51 @@ class CampaignGame(LegacyGame):
         self.load_stage(index, weapon=self.combat.player.weapon)
         return True
 
+    def evaluate_stage_rank(self):
+        c = self.combat
+        dmg = getattr(c.player, "damage_taken", 0)
+        elapsed = c.elapsed
+        chain = c.max_hits
+        if dmg <= 20 and (elapsed <= 50 or chain >= 3):
+            return "S"
+        if dmg <= 55 and elapsed <= 95:
+            return "A"
+        return "B"
+
+    def _award_clear_rank(self):
+        rank = self.evaluate_stage_rank()
+        order = {"S": 3, "A": 2, "B": 1}
+        key = str(self.index)
+        prev = self.stage_ranks.get(key)
+        first_s = rank == "S" and prev != "S"
+        if prev is None or order[rank] > order[prev]:
+            self.stage_ranks[key] = rank
+        is_boss = bool(self.stage.get("boss"))
+        dust = (25 if is_boss else 12) + {"S": 12, "A": 6, "B": 2}[rank]
+        self.bag["echo_dust"] = min(9999, self.bag.get("echo_dust", 0) + dust)
+        bonus_txt = ""
+        if first_s:
+            self.bag["echo_shard"] = min(9999, self.bag.get("echo_shard", 0) + 1)
+            self.auto_register_shortcut("item:echo_shard")
+            bonus_txt = " · 첫 S랭크 보너스 잔영 결정 +1!"
+        self.last_clear_rank = (self.stage["id"], rank, dust)
+        return rank, dust, bonus_txt
+
     def enter_gate(self):
         if self.mode != "play" or not self.gate_open or self.training or self.pickup:
             return False
+        rank, dust, bonus_txt = self._award_clear_rank()
+        if self.replaying_region is not None:
+            region = REGIONS[self.replaying_region]
+            if self.index >= region["end"]:
+                self.replaying_region = None
+                self.enter_hub()
+                self.tell(f"{self.stage['id']} 재도전 완료! 랭크 {rank} · 잔영 파편 +{dust}{bonus_txt}", 6)
+            else:
+                self.next_stage = self.index + 1
+                self.begin_transit()
+                self.tell(f"{self.stage['id']} 랭크 {rank} · 잔영 파편 +{dust}{bonus_txt}", 4)
+            return True
         if self.index not in self.cleared:
             self.cleared.append(self.index)
         self.next_stage = self.index + 1
@@ -682,13 +759,14 @@ class CampaignGame(LegacyGame):
             cleared_index = self.index
             self.enter_hub()
             if cleared_index == 2:
-                self.tell("요새 열쇠 획득! 아래쪽 출구에서 [2. 불타는 요새]로 출발하세요.", 6)
+                self.tell(f"랭크 {rank} · 파편 +{dust}{bonus_txt} | 요새 열쇠 획득! [2. 불타는 요새]로 출발하세요.", 6)
             elif cleared_index == 6:
-                self.tell("불의 돌 재료가 모였습니다! 대장간에서 [불의 돌]을 제작하세요.", 6)
+                self.tell(f"랭크 {rank} · 파편 +{dust}{bonus_txt} | 대장간에서 [불의 돌]을 제작하세요.", 6)
             else:
-                self.tell("얼음의 돌 재료가 모였습니다! 대장간에서 [얼음의 돌]을 제작하세요.", 6)
+                self.tell(f"랭크 {rank} · 파편 +{dust}{bonus_txt} | 대장간에서 [얼음의 돌]을 제작하세요.", 6)
         else:
             self.begin_transit()
+            self.tell(f"{self.stage['id']} 랭크 {rank} · 잔영 파편 +{dust}{bonus_txt}", 4)
         return True
 
     def begin_transit(self):
@@ -793,7 +871,10 @@ class CampaignGame(LegacyGame):
         self.room.update(self, dt)
         self.stats["play_time"] = round(self.stats["play_time"] + dt, 3)
         if c.kills > self._stage_kills:
-            self.stats["kills"] += c.kills - self._stage_kills
+            gained = c.kills - self._stage_kills
+            self.stats["kills"] += gained
+            if not self.training:
+                self.bag["echo_dust"] = min(9999, self.bag.get("echo_dust", 0) + gained * 2)
             self._stage_kills = c.kills
         if c.parry_count > self._stage_parries:
             self.stats["parries"] += c.parry_count - self._stage_parries
@@ -814,7 +895,10 @@ class CampaignGame(LegacyGame):
             self.corpses.append([self._boss, 0])
             c.devices = [d for d in c.devices if d.kind != "crystal"]
             reward_id = self.stage["id"] + ":boss"
-            if reward_id not in self.collected:
+            if self.replaying_region == self.stage["region"]:
+                self.bag["echo_dust"] = min(9999, self.bag.get("echo_dust", 0) + 15)
+                self.tell("보스 재격파! 잔영 파편 +15 획득 · 출구로 이동하세요.", 4)
+            elif reward_id not in self.collected:
                 self.collected.add(self.stage['id'] + ':defeated')
                 self.spawn_loot(self.stage.get('boss_loot', {}), reward_id, self._boss.pos)
                 self.tell("보스 전리품을 E로 회수하세요.", 5)
