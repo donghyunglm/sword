@@ -5,4 +5,5 @@ __pycache__/
 saves/
 artifacts/
 *.pptx
+!잔영의_검_3차발표.pptx
 .DS_Store
