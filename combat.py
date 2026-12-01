@@ -53,6 +53,8 @@ class Combat:
         self.burst_gauge = 0.0
         self.burst_gain_mult = 1.0
         self.fire_cd_bonus = 0.0
+        self.weapon_levels = {"1": 0, "2": 0, "3": 0}
+        self.active_seal = None
         self.burst_lines = []
         self.burst_ghosts = []
         self.counter_left = 0.0
@@ -84,7 +86,8 @@ class Combat:
         if (not any(isinstance(e, FinalDragon) for e in self.enemies) or self.player.hp <= 0
                 or self.player.dash_left or self.parry_cooldown > 0 or self.action_lock > 0):
             return False
-        self.parry_left, self.parry_cooldown = FinalDragon.PARRY_WINDOW, 0.75
+        bonus = 0.08 if self.active_seal == "parry" else 0.0
+        self.parry_left, self.parry_cooldown = FinalDragon.PARRY_WINDOW + bonus, 0.75
         self.events.append(("parry_ready", self.player.pos))
         return True
 
@@ -249,19 +252,22 @@ class Combat:
                     or not touches(enemy.pos, enemy.radius)):
                 continue
             if slash.weapon == 2 and enemy.uid not in slash.frost_ids and not isinstance(enemy, FinalDragon):
+                lv2 = self.weapon_levels.get("2", 0)
+                f_dur = 0.55 + lv2 * 0.25
+                s_dur = 2.2 + lv2 * 0.25
                 if boss_target:
                     if enemy.state in ("approach", "tell"):
-                        enemy.timer += 0.45
+                        enemy.timer += 0.45 + lv2 * 0.12
                 else:
-                    enemy.freeze_left = max(enemy.freeze_left, 0.55)
-                    enemy.slow_left = max(enemy.slow_left, 2.2)
+                    enemy.freeze_left = max(enemy.freeze_left, f_dur)
+                    enemy.slow_left = max(enemy.slow_left, s_dur)
                     # 한 마리를 베더라도 근처의 무리를 묶어 대시 경로를 다시 설계할 시간을 준다.
                     for nearby in self.enemies:
                         if (nearby.uid != enemy.uid and nearby.hp > 0
                                 and nearby.kind not in ("guardian", "knight", "dragon")
                                 and nearby.pos.distance(enemy.pos) <= 105):
-                            nearby.freeze_left = max(nearby.freeze_left, 0.55)
-                            nearby.slow_left = max(nearby.slow_left, 2.2)
+                            nearby.freeze_left = max(nearby.freeze_left, f_dur)
+                            nearby.slow_left = max(nearby.slow_left, s_dur)
                             self.events.append(("frost", nearby.pos))
                 slash.frost_ids.add(enemy.uid)
                 self.events.append(("frost", enemy.pos))
@@ -274,9 +280,16 @@ class Combat:
                 element = slash.element or ("ice" if slash.weapon == 2 else "soul")
                 landed = self.hit_enemy(enemy, element, slash.points[0], slash.style == "direct")
             if landed:
-                if slash.weapon == 3 and enemy.uid not in slash.hit_ids and not isinstance(enemy, FinalDragon):
-                    if boss_target or enemy.kind in ("boar", "sentinel"):
-                        enemy.hp -= 1
+                lv1 = self.weapon_levels.get("1", 0)
+                lv3 = self.weapon_levels.get("3", 0)
+                if slash.weapon == 1 and lv1 > 0 and enemy.hp > 0 and (slash.style == "chain" or slash.combo_step == 3):
+                    if not isinstance(enemy, FinalDragon) or enemy.state in ("weak", "stunned"):
+                        enemy.hp -= lv1
+                if slash.weapon == 3 and enemy.uid not in slash.hit_ids:
+                    if not isinstance(enemy, FinalDragon) and (boss_target or enemy.kind in ("boar", "sentinel")):
+                        enemy.hp -= 1 + lv3
+                    elif isinstance(enemy, FinalDragon) and lv3 > 0 and enemy.state in ("weak", "stunned"):
+                        enemy.hp -= lv3
                 if slash.style == "direct" and slash.combo_step == 3 and enemy.hp > 0:
                     if not isinstance(enemy, FinalDragon) or enemy.state in ("weak", "stunned"):
                         enemy.hp -= 1
@@ -346,9 +359,24 @@ class Combat:
         if self.auto_echo and slash.style == "direct":
             self.player.cooldown = 0 if hits >= 2 else 0.20 if hits else 0.27
         if slash.weapon == 3:
-            self.player.cooldown = max(self.player.cooldown, 0.70)
+            floor_cd = max(0.42, 0.70 - self.weapon_levels.get("3", 0) * 0.08)
+            self.player.cooldown = max(self.player.cooldown, floor_cd)
+        if self.active_seal == "nova" and slash.style == "chain" and slash.points:
+            origin = slash.points[-1]
+            self.events.append(("fire_blast", origin))
+            for other in self.enemies:
+                if other.hp > 0 and other.pos.distance(origin) <= 72 + other.radius:
+                    if not isinstance(other, FinalDragon) or other.state in ("weak", "stunned"):
+                        other.hp -= 1
+                        other.flash = 0.15
+                        if other.hp <= 0:
+                            self.kills += 1
+                            self.events.append(("kill", other.pos))
+            self.enemies = [e for e in self.enemies if e.hp > 0]
         if hits >= 2 or slash.boosted:
             self.gain_burst(20)
+            if self.active_seal == "gale":
+                self.player.haste_left = max(self.player.haste_left, 2.0)
             self.events.append(("recharge", self.player.pos))
         if hits >= 3:
             self.prism = True
@@ -453,10 +481,12 @@ class Combat:
             self.counter_charges = 0
             self.backstab_ready = False
         p.invulnerable = max(0, p.invulnerable - dt)
+        p.haste_left = max(0.0, p.haste_left - dt)
         p.moving = movement.length() > 0 or p.dash_left > 0
         if p.dash_left > 0:
             active = min(dt, p.dash_left)
-            p.pos, blocked = self.arena.move(p.pos, (self.dash_direction or p.facing) * (C.DASH_SPEED * active), p.radius, False)
+            dash_mult = 1.18 if self.active_seal == "gale" else 1.0
+            p.pos, blocked = self.arena.move(p.pos, (self.dash_direction or p.facing) * (C.DASH_SPEED * dash_mult * active), p.radius, False)
             if self.trail:
                 self.trail.record(p.pos)
             p.dash_left = max(0, p.dash_left - dt)
@@ -550,7 +580,9 @@ class Combat:
                 self.element_skill.cooldown = 0
                 self.trail = None
                 self.parry_count += 1
-                self.gain_burst(45)
+                self.gain_burst(90 if self.active_seal == "parry" else 45)
+                if self.active_seal == "parry":
+                    p.heal(15)
                 self.events.append(("parry_success", enemy.pos))
                 continue
             if isinstance(enemy, FinalDragon) and enemy.state == "stunned":

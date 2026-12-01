@@ -18,6 +18,7 @@ class Player:
     weapon: int = 1
     upgrades: dict = field(default_factory=lambda: dict.fromkeys(C.UPGRADES, 0))
     damage_taken: int = 0
+    haste_left: float = 0.0
 
     def __post_init__(self):
         if self.display_hp < 0:
@@ -25,13 +26,17 @@ class Player:
 
     @property
     def speed(self):
+        haste = 1.25 if self.haste_left > 0 else 1.0
         return (C.PLAYER_SPEED * (1 + self.upgrades["speed"] * 0.09)
                 * getattr(self, "gear_speed_mult", 1.0)
+                * haste
                 * getattr(self, "environment_speed", 1))
 
     @property
     def slash_radius(self):
-        return C.SLASH_RADIUS + self.upgrades["range"] * 7 + getattr(self, "gear_range_bonus", 0.0)
+        return (C.SLASH_RADIUS + self.upgrades["range"] * 7
+                + getattr(self, "gear_range_bonus", 0.0)
+                + getattr(self, "weapon_range_bonus", 0.0))
 
     @property
     def trail_lifetime(self):

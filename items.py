@@ -68,6 +68,18 @@ RECIPES = (
     {"result": "ice_stone", "element": "ice", "cost": {"ice_fragment": 3, "frost_core": 1}},
 )
 
+UPGRADE_COSTS = (25, 45, 70)
+WEAPON_UPGRADES = {
+    "1": ("기본 검", "단계당 잔상·피니시 피해 +1 · 범위 +3px · 최대 HP +10"),
+    "2": ("냉기 검", "단계당 빙결·둔화 +0.25초 · 범위 +4px · 최대 HP +10"),
+    "3": ("파쇄 검", "단계당 보스·장갑 피해 +1 · 쿨 -0.08초 · 최대 HP +10"),
+}
+SEALS = (
+    ("gale", "질풍의 각인", 35, "대시 거리 +18% · 2연쇄 재대시 시 2초간 이동속도 +25%"),
+    ("nova", "폭렬의 각인", 45, "잔상 연쇄 막타 시 반경 72px 충격파 (+1 광역 피해)"),
+    ("parry", "반격의 각인", 40, "패링 판정 +0.08초 · 패링 성공 시 Q 게이지 대폭 충전 & HP +15"),
+)
+
 GEAR = ("heatproof_gloves", "fur_leather_coat", "magic_resist_amulet")
 GEAR_SLOTS = (
     ("heatproof_gloves", "장갑"),

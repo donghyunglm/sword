@@ -303,8 +303,13 @@ def main(argv=None):
                         elif key == pico.SDLK_i and game.mode == "hub": game.toggle_inventory()
                         elif key == pico.SDLK_e: game.interact()
                         elif game.mode == "forge":
-                            if key in (pico.SDLK_1, pico.SDLK_2): game.choose_recipe(key - pico.SDLK_1)
-                            elif key == pico.SDLK_RETURN: game.craft()
+                            if key == pico.SDLK_TAB:
+                                if game.forge_tab == 0:
+                                    game.refund_forge_inputs()
+                                game.forge_tab = 1 - game.forge_tab
+                            elif game.forge_tab == 0:
+                                if key in (pico.SDLK_1, pico.SDLK_2): game.choose_recipe(key - pico.SDLK_1)
+                                elif key == pico.SDLK_RETURN: game.craft()
                         elif game.mode == "map":
                             if pico.SDLK_1 <= key <= pico.SDLK_4: game.map_region = key - pico.SDLK_1
                             elif key == pico.SDLK_RETURN: game.launch_region()

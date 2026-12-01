@@ -7,7 +7,7 @@ from renderer import Renderer, rect, circle, line, WHITE, INK, GOLD, CYAN, MUTED
 from geometry import Vec
 from campaign import HUB_FACILITIES
 from campaign_data import REGIONS
-from items import RECIPES, ITEMS, GEAR, GEAR_SLOTS, name, describe
+from items import RECIPES, ITEMS, GEAR, GEAR_SLOTS, UPGRADE_COSTS, WEAPON_UPGRADES, SEALS, name, describe
 from quickbar import slot_at, gear_slot_at, GEAR_SLOT_POSITIONS as GEAR_SLOT_POS, entry_position
 from interactions import FORGE_DROP_POS, FORGE_HIT_POS, forge_spark_age
 from loot import visible, landed, display_position
@@ -406,6 +406,22 @@ class CampaignRenderer(Renderer):
 
     def forge(self, game):
         self.shade()
+        # 상단 탭: [1] 원소석 제작 / [2] 검 강화 · 잔영 각인
+        tab0 = game.forge_tab == 0
+        rect(50, 654, 240, 38, CYAN if tab0 else (28, 38, 48), 210 if tab0 else 220)
+        rect(50, 654, 240, 38, GOLD if tab0 else MUTED, 220, filled=False)
+        self.text('1. 원소석 제작', 96, 673, 18, INK if tab0 else WHITE)
+        rect(302, 654, 290, 38, CYAN if not tab0 else (28, 38, 48), 210 if not tab0 else 220)
+        rect(302, 654, 290, 38, GOLD if not tab0 else MUTED, 220, filled=False)
+        self.text('2. 검 강화 · 잔영 각인 (Tab)', 322, 673, 18, INK if not tab0 else WHITE)
+        dust = game.bag.get('echo_dust', 0)
+        rect(825, 654, 245, 38, (18, 28, 38), 235)
+        rect(825, 654, 245, 38, GOLD, 200, filled=False)
+        self.image('echo_dust', 852, 673, 30, 30)
+        self.text(f"잔영 파편  {dust}", 876, 673, 18, GOLD)
+        if not tab0:
+            self.forge_upgrades(game)
+            return
         rect(50, 125, 635, 525, INK)
         rect(700, 125, 370, 525, INK)
         self.text('대장간 · 원소석 제작', 90, 605, 26, GOLD)
@@ -440,8 +456,53 @@ class CampaignRenderer(Renderer):
             label = name(key) if kind == 'item' else {'1': '기본 검', '2': '냉기 검', '3': '파쇄 검'}[key]
             self.text(label, x - 36, y - 30, 14, GOLD)
             if kind == 'item': self.text(str(game.bag[key]), x + 20, y - 8, 14)
-        self.center('1 / 2 제작 선택 · Esc 거점으로', 165, 18)
+        self.center('1 / 2 제작 선택 · Tab 강화·각인 탭 · Esc 거점으로', 165, 18)
         if game.toast_left > 0: self.center(game.toast, 90, 16, GOLD)
+
+    def forge_upgrades(self, game):
+        rect(50, 125, 495, 525, INK, 245)
+        rect(50, 125, 495, 525, (78, 102, 118), 200, filled=False)
+        rect(565, 125, 505, 525, INK, 245)
+        rect(565, 125, 505, 525, (78, 102, 118), 200, filled=False)
+        self.text('검 강화 (+1 ~ +3)', 78, 610, 23, GOLD)
+        self.text('잔영 각인 (1종 활성)', 592, 610, 23, CYAN)
+        dust = game.bag.get('echo_dust', 0)
+        avail = game.available_weapons(game.index)
+        for i, wkey in enumerate(('1', '2', '3')):
+            y = 492 - i * 130
+            title, desc = WEAPON_UPGRADES[wkey]
+            unlocked = int(wkey) in avail
+            lv = game.weapon_levels.get(wkey, 0)
+            maxed = lv >= len(UPGRADE_COSTS)
+            cost = 0 if maxed else UPGRADE_COSTS[lv]
+            affordable = unlocked and not maxed and dust >= cost
+            rect(70, y - 42, 455, 116, (20, 32, 44) if unlocked else (14, 18, 24), 235)
+            rect(70, y - 42, 455, 116, GOLD if affordable else (70, 90, 105), 210, filled=False)
+            self.shortcut_image('weapon:' + wkey, 112, y + 16, 48)
+            self.text(f"{title}  +{lv}" if lv else title, 152, y + 42, 20, GOLD if unlocked else MUTED)
+            self.text(desc, 152, y + 12, 14, WHITE if unlocked else MUTED)
+            btn_x, btn_y, btn_w, btn_h = 378, y - 32, 134, 34
+            btn_col = CYAN if affordable else (45, 58, 70)
+            rect(btn_x, btn_y, btn_w, btn_h, btn_col, 220)
+            btn_txt = 'MAX (+3)' if maxed else ('잠김' if not unlocked else f'강화 ({cost})')
+            self.text(btn_txt, btn_x + 22, btn_y + 17, 16, INK if affordable else WHITE)
+        for i, (skey, title, cost, desc) in enumerate(SEALS):
+            y = 492 - i * 130
+            unlocked = skey in game.unlocked_seals
+            active = game.active_seal == skey
+            affordable = not unlocked and dust >= cost
+            rect(585, y - 42, 465, 116, (24, 40, 52) if active else (18, 28, 38), 235)
+            rect(585, y - 42, 465, 116, GOLD if active else CYAN if unlocked else (70, 90, 105), 220, filled=False)
+            self.text(title + ('  [활성]' if active else ''), 605, y + 42, 20, GOLD if active else WHITE)
+            self.text(desc, 605, y + 12, 14, CYAN if active else WHITE)
+            btn_x, btn_y, btn_w, btn_h = 902, y - 32, 136, 34
+            btn_col = GOLD if active else (CYAN if (unlocked or affordable) else (45, 58, 70))
+            rect(btn_x, btn_y, btn_w, btn_h, btn_col, 225)
+            btn_txt = '해제' if active else ('활성화' if unlocked else f'해금 ({cost})')
+            self.text(btn_txt, btn_x + 28, btn_y + 17, 16, INK if (active or unlocked or affordable) else WHITE)
+        self.center('버튼 클릭으로 강화·각인 적용 · Tab 원소석 탭 · Esc 거점으로', 142, 16, MUTED)
+        if game.toast_left > 0:
+            self.pill(game.toast, 560, 88, 16, GOLD, GOLD, INK, 220, pad_x=18, pad_y=6)
 
     def world_map(self, game):
         self.shade()
@@ -527,7 +588,7 @@ class CampaignRenderer(Renderer):
                 if abs(pos.x - point.x) < 52 and abs(pos.y - point.y) < 48:
                     return kind + ':' + key
             return None
-        if game.mode == 'forge':
+        if game.mode == 'forge' and game.forge_tab == 0:
             for i, recipe in enumerate(RECIPES):
                 y = 475 - i * 150
                 if 80 <= pos.x <= 255 and y - 55 <= pos.y <= y + 65:
@@ -608,11 +669,12 @@ class CampaignRenderer(Renderer):
         gloves = 'heatproof_gloves' in game.equipped
         coat = 'fur_leather_coat' in game.equipped
         amulet = 'magic_resist_amulet' in game.equipped
+        seal_name = next((t for k, t, _, _ in SEALS if k == getattr(game, 'active_seal', None)), '없음')
         stat_rows = (
-            ('이동 속도', f"{int(round(p_actor.speed))}" + (' (+10%)' if coat else ''), coat),
-            ('잔상 범위', f"{int(round(p_actor.slash_radius))}px" + (' (+6)' if gloves else ''), gloves),
+            ('최대 체력', f"{p_actor.max_hp}" + (f" (+{p_actor.max_hp - 100})" if p_actor.max_hp > 100 else ''), p_actor.max_hp > 100),
+            ('이동·범위', f"{int(round(p_actor.speed))} / {int(round(p_actor.slash_radius))}px", coat or gloves),
             ('화염·마법 저항', f"{'50%' if gloves else '0%'} / {'50%' if amulet else '0%'}", gloves or amulet),
-            ('Q 잔영 충전', '125%' if amulet else '100%', amulet),
+            ('잔영 각인', seal_name, bool(getattr(game, 'active_seal', None))),
         )
         for idx, (label, val, active) in enumerate(stat_rows):
             sy = 262 - idx * 27
@@ -687,6 +749,25 @@ class CampaignRenderer(Renderer):
                 if pos.distance(point) < 95: game.open_facility(key)
             return True
         if game.mode == 'forge':
+            if 654 <= pos.y <= 692:
+                if 50 <= pos.x <= 290:
+                    game.forge_tab = 0
+                elif 302 <= pos.x <= 592:
+                    game.refund_forge_inputs()
+                    game.forge_tab = 1
+                return True
+            if game.forge_tab == 1:
+                for i, wkey in enumerate(('1', '2', '3')):
+                    y = 492 - i * 130
+                    if 70 <= pos.x <= 525 and y - 42 <= pos.y <= y + 74:
+                        game.upgrade_weapon(wkey)
+                        return True
+                for i, (skey, _, _, _) in enumerate(SEALS):
+                    y = 492 - i * 130
+                    if 585 <= pos.x <= 1050 and y - 42 <= pos.y <= y + 74:
+                        game.toggle_or_unlock_seal(skey)
+                        return True
+                return True
             if 80 < pos.x < 255 and 270 < pos.y < 540: game.choose_recipe(0 if pos.y > 400 else 1)
             elif 290 < pos.x < 640 and 210 < pos.y < 275: game.craft()
             else:

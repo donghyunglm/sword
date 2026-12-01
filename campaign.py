@@ -11,7 +11,7 @@ from campaign_save import DEFAULT_PATH, read, write
 from region_bosses import BoarLord, RegionBoss, FrozenGate
 from final_dragon import FinalDragon
 from enemy import Enemy
-from items import ITEMS, RECIPES, GEAR, name
+from items import ITEMS, RECIPES, GEAR, UPGRADE_COSTS, WEAPON_UPGRADES, SEALS, name
 from quickbar import DEFAULT_SLOTS, LEGACY_SLOTS, ASSIGNABLE
 from interactions import FORGE_WORK_POS, FORGE_DROP_POS, FORGE_HIT_POS, forge_hit_count
 from loot import OPEN_DELAY, PICKUP_TIME, PICKUP_CONTACT, landed, landing_position
@@ -33,6 +33,7 @@ class CampaignGame(LegacyGame):
         self.collected, self.opened = set(), set()
         self.next_stage = 0
         self.recipe_index = self.map_region = self.inventory_selected = 0
+        self.forge_tab = 0
         self.forge_flash = 0.0
         self.corpses, self.drops, self.chests = [], [], []
         self.frozen_gate = None
@@ -200,11 +201,14 @@ class CampaignGame(LegacyGame):
             self.begin_transit()
         return True
 
-    def load_stage(self, index, upgrades=None, hp=C.MAX_HP, persist=True, weapon=1):
+    def load_stage(self, index, upgrades=None, hp=None, persist=True, weapon=1):
         previous_element = self.combat.element
         self.index = self.next_stage = index
         data = self.stage
-        p = Player(pos=Vec(*data["start"]), hp=hp)
+        total_wl = sum(self.weapon_levels.values())
+        max_hp = C.MAX_HP + total_wl * 10
+        start_hp = max_hp if hp is None else min(max_hp, hp)
+        p = Player(pos=Vec(*data["start"]), hp=start_hp, max_hp=max_hp)
         p.weapon = weapon if weapon in self.available_weapons(index) else 1
         self.combat = Combat(CampaignArena(data), p, purification=True, seal_break=True)
         self.combat.movement_facing = True
@@ -262,12 +266,23 @@ class CampaignGame(LegacyGame):
 
     def _apply_gear(self):
         p = self.combat.player
+        total_wl = sum(self.weapon_levels.values())
+        new_max = C.MAX_HP + total_wl * 10
+        if new_max > p.max_hp and p.hp >= p.max_hp:
+            p.hp = new_max
+            p.display_hp = float(new_max)
+        p.max_hp = new_max
+        p.hp = min(p.hp, p.max_hp)
         p.environment_speed = 0.72 if self.stage["region"] == 2 and "fur_leather_coat" not in self.equipped else 1.0
         p.fire_resistant = "heatproof_gloves" in self.equipped
         p.cold_resistant = "fur_leather_coat" in self.equipped
         p.magic_resistant = "magic_resist_amulet" in self.equipped
         p.gear_speed_mult = 1.10 if "fur_leather_coat" in self.equipped else 1.0
         p.gear_range_bonus = 6.0 if "heatproof_gloves" in self.equipped else 0.0
+        p.weapon_range_bonus = (self.weapon_levels.get("1", 0) * 3.0 if p.weapon == 1
+                                else self.weapon_levels.get("2", 0) * 4.0 if p.weapon == 2 else 0.0)
+        self.combat.weapon_levels = dict(self.weapon_levels)
+        self.combat.active_seal = self.active_seal
         self.combat.fire_cd_bonus = 0.4 if "heatproof_gloves" in self.equipped else 0.0
         self.combat.burst_gain_mult = 1.25 if "magic_resist_amulet" in self.equipped else 1.0
 
@@ -280,6 +295,7 @@ class CampaignGame(LegacyGame):
         if number not in self.available_weapons(self.index):
             return False
         self.combat.element, self.combat.player.weapon = None, number
+        self._apply_gear()
         self.persist()
         return True
 
@@ -564,10 +580,65 @@ class CampaignGame(LegacyGame):
     def can_craft_any(self):
         if self.forge_job or self.forge_drop:
             return False
-        return any(
+        craftable = any(
             not self.bag.get(r['result']) and all(self.bag.get(k, 0) >= c for k, c in r['cost'].items())
             for r in RECIPES
         )
+        dust = self.bag.get("echo_dust", 0)
+        upgradable = any(
+            self.weapon_levels.get(str(w), 0) < len(UPGRADE_COSTS)
+            and dust >= UPGRADE_COSTS[self.weapon_levels.get(str(w), 0)]
+            for w in self.available_weapons(self.index)
+        )
+        sealable = any(key not in self.unlocked_seals and dust >= cost for key, _, cost, _ in SEALS)
+        return craftable or upgradable or sealable
+
+    def upgrade_weapon(self, wkey):
+        wkey = str(wkey)
+        if wkey not in WEAPON_UPGRADES or int(wkey) not in self.available_weapons(self.index):
+            self.tell("아직 해금되지 않은 무기입니다.")
+            return False
+        lv = self.weapon_levels.get(wkey, 0)
+        if lv >= len(UPGRADE_COSTS):
+            self.tell("이미 최고 단계(+3)까지 강화된 검입니다.")
+            return False
+        cost = UPGRADE_COSTS[lv]
+        if self.bag.get("echo_dust", 0) < cost:
+            self.tell(f"잔영 파편이 부족합니다. (필요: {cost} / 보유: {self.bag.get('echo_dust', 0)})")
+            return False
+        self.bag["echo_dust"] -= cost
+        self.weapon_levels[wkey] = lv + 1
+        self._apply_gear()
+        self.combat.player.hp = self.combat.player.max_hp
+        self.combat.player.display_hp = float(self.combat.player.max_hp)
+        self.combat.events.append(("forge_hit", FORGE_HIT_POS))
+        self.combat.events.append(("open", FORGE_DROP_POS))
+        self.tell(f"{WEAPON_UPGRADES[wkey][0]} +{lv + 1} 강화 완료! (최대 HP {self.combat.player.max_hp})", 4)
+        self.persist("hub")
+        return True
+
+    def toggle_or_unlock_seal(self, seal_key):
+        entry = next((s for s in SEALS if s[0] == seal_key), None)
+        if not entry:
+            return False
+        key, title, cost, _ = entry
+        if key in self.unlocked_seals:
+            self.active_seal = None if self.active_seal == key else key
+            self._apply_gear()
+            self.tell(f"{title} " + ("활성화!" if self.active_seal == key else "해제"))
+            self.persist("hub")
+            return True
+        if self.bag.get("echo_dust", 0) < cost:
+            self.tell(f"잔영 파편이 부족합니다. (필요: {cost} / 보유: {self.bag.get('echo_dust', 0)})")
+            return False
+        self.bag["echo_dust"] -= cost
+        self.unlocked_seals.append(key)
+        self.active_seal = key
+        self._apply_gear()
+        self.combat.events.append(("open", FORGE_DROP_POS))
+        self.tell(f"{title} 해금 및 활성화!", 4)
+        self.persist("hub")
+        return True
 
     def room_objective(self):
         if self.gate_open:
@@ -830,7 +901,7 @@ class CampaignGame(LegacyGame):
         if self.mode == "transit":
             self.transit_progress = min(1, self.transit_progress + dt / .35)
             if self.transit_progress >= 1:
-                self.load_stage(self.next_stage, hp=C.MAX_HP, weapon=self.combat.player.weapon)
+                self.load_stage(self.next_stage, hp=None, weapon=self.combat.player.weapon)
             return
         if self.mode == "hub":
             p = self.combat.player
