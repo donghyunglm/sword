@@ -936,5 +936,209 @@
   },
   "echo_dust": {
     "file": "campaign/4_items/echo_dust.png"
+  },
+  "wolf_fire": {
+    "file": "images/wolf_fire.png",
+    "frame_width": 48,
+    "frame_height": 48,
+    "frames": 4,
+    "draw_width": 58,
+    "draw_height": 58,
+    "offset_y": 6,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "wolf_ice": {
+    "file": "images/wolf_ice.png",
+    "frame_width": 48,
+    "frame_height": 48,
+    "frames": 4,
+    "draw_width": 58,
+    "draw_height": 58,
+    "offset_y": 6,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "wolf_void": {
+    "file": "images/wolf_void.png",
+    "frame_width": 48,
+    "frame_height": 48,
+    "frames": 4,
+    "draw_width": 58,
+    "draw_height": 58,
+    "offset_y": 6,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      }
+    }
+  },
+  "sentinel_fire": {
+    "file": "images/sentinel_fire.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "tell": {
+        "row": 4,
+        "frames": 2,
+        "fps": 5
+      },
+      "charge": {
+        "row": 8,
+        "frames": 3,
+        "fps": 14
+      },
+      "recover": {
+        "row": 12,
+        "frames": 3,
+        "fps": 7
+      }
+    }
+  },
+  "sentinel_ice": {
+    "file": "images/sentinel_ice.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "tell": {
+        "row": 4,
+        "frames": 2,
+        "fps": 5
+      },
+      "charge": {
+        "row": 8,
+        "frames": 3,
+        "fps": 14
+      },
+      "recover": {
+        "row": 12,
+        "frames": 3,
+        "fps": 7
+      }
+    }
+  },
+  "sentinel_void": {
+    "file": "images/sentinel_void.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "tell": {
+        "row": 4,
+        "frames": 2,
+        "fps": 5
+      },
+      "charge": {
+        "row": 8,
+        "frames": 3,
+        "fps": 14
+      },
+      "recover": {
+        "row": 12,
+        "frames": 3,
+        "fps": 7
+      }
+    }
+  },
+  "mage_fire": {
+    "file": "images/mage_fire.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "cast": {
+        "row": 4,
+        "frames": 4,
+        "fps": 12
+      }
+    }
+  },
+  "mage_ice": {
+    "file": "images/mage_ice.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "cast": {
+        "row": 4,
+        "frames": 4,
+        "fps": 12
+      }
+    }
+  },
+  "mage_void": {
+    "file": "images/mage_void.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 70,
+    "draw_height": 70,
+    "offset_y": 8,
+    "animations": {
+      "chase": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8
+      },
+      "cast": {
+        "row": 4,
+        "frames": 4,
+        "fps": 12
+      }
+    }
   }
 }
