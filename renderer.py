@@ -306,24 +306,35 @@ class Renderer:
             previous = q
 
     def draw_hazard_zone(self, pos, radius, kind, warn, max_warn, active, max_active):
-        """보스·환경 바닥 장판의 속성별 예고(유성 낙하·균열·눈결정) 및 실제 타격 폭발 이펙트."""
+        """보스·환경 바닥 장판의 속성별 예고(사선 유성 낙하·화염 균열·눈결정) 및 착탄 대폭발 이펙트."""
         h_color = FIRE if kind == "fire" else FROST if kind == "ice" else VIOLET
         t = self.visual_time
         if warn > 0:
             ratio = max(0.0, min(1.0, 1.0 - warn / max(0.01, max_warn)))
-            circle(pos, radius, h_color, 195)
-            circle(pos, radius * ratio, h_color, 75, True)
-            circle(pos, radius * max(0.18, 1.0 - ratio), GOLD if kind != "ice" else WHITE, 180)
+            circle(pos, radius, h_color, 185)
+            circle(pos, radius * max(0.18, 1.0 - ratio), GOLD if kind != "ice" else WHITE, 175)
             if kind == "fire":
-                # 바닥 화염 균열 + 열기 불티 상승
+                # 바닥 화염 균열 + 하늘에서 화염 메테오 사선 낙하
+                circle(pos, radius * (0.25 + 0.65 * ratio), (36, 14, 10), 115, True)
                 for i in range(6):
                     ang = i * math.tau / 6 + 0.3
-                    tip = pos + Vec(math.cos(ang) * radius * (0.55 + 0.35 * ratio),
-                                    math.sin(ang) * radius * (0.45 + 0.3 * ratio))
+                    tip = pos + Vec(math.cos(ang) * radius * (0.45 + 0.4 * ratio),
+                                    math.sin(ang) * radius * (0.35 + 0.35 * ratio))
                     line(pos, tip, FIRE, 200)
-                    circle(tip + Vec(0, ratio * 24), 3, GOLD, 190, True)
+                    circle(tip + Vec(0, ratio * 22), 3, GOLD, 195, True)
+                eased = ratio * ratio
+                drop_h = max(0.0, (1.0 - eased) * 320.0)
+                vel = Vec(-0.42, -1.0).normalized()
+                meteor = pos - vel * drop_h
+                ang = math.atan2(vel.y, vel.x)
+                size = 56 + 34 * ratio
+                for k in range(5):
+                    trail_p = meteor - vel * (18 + k * 19) + Vec(((k % 2) * 2 - 1) * 5, 0)
+                    circle(trail_p, max(3, 12 - k * 2), GOLD if k < 2 else FIRE, 210 - k * 34, True)
+                self.bank.draw_rotated_cell("fire_projectile", 0, 0, meteor, size, size, ang)
             elif kind == "ice":
                 # 6각 서리 눈결정 문양
+                circle(pos, radius * ratio, FROST, 68, True)
                 for i in range(6):
                     ang = i * math.tau / 6 + t * 0.6
                     d = Vec(math.cos(ang), math.sin(ang))
@@ -333,33 +344,45 @@ class Renderer:
                     line(tip, tip + (d * 0.3 + side * 0.3) * 14, WHITE, 175)
                     line(tip, tip + (d * 0.3 - side * 0.3) * 14, WHITE, 175)
             else:
-                # 마룡 유성우: 회전 마법진 + 하늘에서 실제 유성이 불꼬리를 끌며 낙하!
-                for i in range(4):
-                    ang = i * math.tau / 4 + t * 2.4
+                # 마룡 유성우: 바닥 그림자 확대 + 사선으로 가속 낙하하는 실제 보라-황금 화염 운석!
+                circle(pos, radius * (0.22 + 0.68 * ratio), (18, 10, 28), 135, True)
+                for i in range(6):
+                    ang = i * math.tau / 6 + t * 1.8
                     d = Vec(math.cos(ang), math.sin(ang))
-                    line(pos - d * (radius * 0.75), pos + d * (radius * 0.75), VIOLET, 185)
-                drop_h = max(0.0, (1.0 - ratio) * 285.0)
-                meteor = pos + Vec(drop_h * 0.18, drop_h)
-                tail = meteor + Vec(22, 62)
-                line(meteor, tail, VIOLET, 225)
-                line(meteor + Vec(3, 0), tail + Vec(3, 0), GOLD, 185)
-                circle(meteor, 16, VIOLET, 220, True)
-                circle(meteor, 9, GOLD, 240, True)
-                circle(meteor, 5, WHITE, 245, True)
+                    line(pos + d * (radius * 0.68), pos + d * (radius * 0.96), VIOLET, 195)
+                eased = ratio * ratio
+                drop_h = max(0.0, (1.0 - eased) * 350.0)
+                vel = Vec(-0.44, -1.0).normalized()
+                meteor = pos - vel * drop_h
+                ang = math.atan2(vel.y, vel.x)
+                # 나선형 보라-자홍 혜성 꼬리 + 불티
+                tail_center = meteor - vel * 64
+                self.bank.draw_rotated_cell("combat_fx", 3, 0, tail_center, 138, 56, ang, 0.85)
+                for k in range(6):
+                    sp = meteor - vel * (24 + k * 22) + Vec(math.sin(t * 22 + k * 1.7) * 9, math.cos(t * 18 + k) * 5)
+                    circle(sp, max(2, 7 - k), GOLD if k % 2 == 0 else (235, 92, 185), 220 - k * 28, True)
+                # 운석 본체 (projectiles 0행 2번: 화염 감긴 보라·황금 유성 스프라이트)
+                size = 62 + 38 * ratio
+                circle(meteor, size * 0.34, VIOLET, 105, True)
+                self.bank.draw_rotated_cell("projectiles", 2, 0, meteor, size, size, ang)
         elif active > 0:
             fade = max(0.0, min(1.0, active / max(0.01, max_active)))
+            expand = 1.0 - fade
             alpha = int(245 * fade)
-            circle(pos, radius + 8, h_color, int(145 * fade), True)
             if kind == "fire":
-                # 솟구치는 화염 기둥 + 폭발 스프라이트
-                self.bank.draw_cell("arrow_fire_impact", 0, 0, pos + Vec(0, 22), radius * 2.4, radius * 2.4, fade)
-                pillar_h = int(115 * (0.65 + 0.35 * fade))
-                rect(pos.x - radius * 0.52, pos.y, radius * 1.04, pillar_h, FIRE, int(165 * fade))
-                rect(pos.x - radius * 0.26, pos.y, radius * 0.52, pillar_h * 0.85, GOLD, int(215 * fade))
-                for i in range(-2, 3):
-                    line(pos + Vec(i * 11, 0), pos + Vec(i * 7, pillar_h + 18), WHITE if i == 0 else GOLD, alpha)
+                # 화염 메테오 착탄 폭발: 바닥 균열 + 대형 화염 폭발 스프라이트 + 사방 불꽃 파편
+                circle(pos, radius * (0.85 + 0.35 * expand), FIRE, int(120 * fade), True)
+                for i in range(8):
+                    ang = i * math.tau / 8 + 0.2
+                    d = Vec(math.cos(ang), math.sin(ang))
+                    line(pos, pos + d * (radius * 0.92), GOLD if i % 2 else FIRE, alpha)
+                    debris = pos + d * (radius * (0.35 + 1.05 * expand)) + Vec(0, expand * 42)
+                    circle(debris, max(3, int(7 * fade)), GOLD if i % 2 else FIRE, alpha, True)
+                self.bank.draw_cell("arrow_fire_impact", 0, 0, pos + Vec(0, 16), radius * (2.2 + 0.9 * expand), radius * (2.2 + 0.9 * expand), fade)
+                circle(pos, radius * (0.7 + 0.75 * expand), GOLD, alpha)
             elif kind == "ice":
                 # 바닥에서 솟아오르는 3가닥 빙결 송곳 기둥 + 파열 스프라이트
+                circle(pos, radius + 6, FROST, int(125 * fade), True)
                 self.bank.draw_cell("ice_crystal_impact", 0, 0, pos + Vec(0, 18), radius * 2.3, radius * 2.3, fade)
                 for ox, h_scale in ((-20, 0.78), (0, 1.05), (20, 0.74)):
                     h_px = 96 * h_scale * (0.7 + 0.3 * fade)
@@ -368,12 +391,21 @@ class Renderer:
                     polygon([base + Vec(-11, 0), tip, base + Vec(11, 0)], FROST)
                     line(base, tip, WHITE, alpha)
             else:
-                # 마룡 유성 착탄: 수직 마력 섬광 기둥 + 폭발 스프라이트 + 보라 충격파
-                self.bank.draw_cell("combat_fx", 1, 0, pos + Vec(0, 14), radius * 2.6, radius * 2.6, fade)
-                beam_h = int(160 * (0.7 + 0.3 * fade))
-                rect(pos.x - radius * 0.34, pos.y, radius * 0.68, beam_h, VIOLET, int(170 * fade))
-                rect(pos.x - radius * 0.14, pos.y, radius * 0.28, beam_h, WHITE, int(215 * fade))
-                circle(pos, radius * (1.25 - 0.25 * fade), GOLD, alpha)
+                # 마룡 유성 착탄 대폭발: 크레이터 균열 + 보라·황금 폭발 구체 + 회전 소용돌이 + 사방 운석 파편
+                circle(pos, radius * (0.9 + 0.35 * expand), (45, 16, 62), int(155 * fade), True)
+                for i in range(8):
+                    ang = i * math.tau / 8 + 0.35
+                    d = Vec(math.cos(ang), math.sin(ang))
+                    mid = pos + d * (radius * 0.55) + Vec(-d.y, d.x) * 8
+                    tip = pos + d * (radius * 1.05)
+                    line(pos, mid, GOLD, alpha)
+                    line(mid, tip, VIOLET, alpha)
+                    chunk = pos + d * (radius * (0.4 + 1.15 * expand)) + Vec(0, (1.0 - expand) * 28)
+                    circle(chunk, max(3, int(8 * fade)), (235, 92, 185) if i % 2 else GOLD, alpha, True)
+                self.bank.draw_rotated_cell("projectiles", 1, 0, pos, radius * (2.1 + 0.9 * expand), radius * (2.1 + 0.9 * expand), t * 6, fade * 0.9)
+                self.bank.draw_cell("projectiles", 3, 0, pos + Vec(0, 8), radius * (2.2 + 0.85 * expand), radius * (2.2 + 0.85 * expand), fade)
+                circle(pos, radius * (0.75 + 0.8 * expand), GOLD, alpha)
+                circle(pos, radius * (0.95 + 0.95 * expand), VIOLET, int(alpha * 0.85))
 
     def scene(self, game):
         combat = game.combat
@@ -749,7 +781,7 @@ class Renderer:
                     dir_v = Vec(math.cos(ang), math.sin(ang))
                     self.ice_crystal(pos + dir_v * (22 + age * 95), dir_v, 0.55, alpha)
             if kind == "hazard_detonate_violet":
-                self.bank.draw_cell("combat_fx", 1, 0, pos + Vec(0, 14), 132 + age * 90, 132 + age * 90, alpha / 255)
+                self.bank.draw_cell("projectiles", 3, 0, pos + Vec(0, 10), 136 + age * 95, 136 + age * 95, alpha / 255)
                 circle(pos, 46 + age * 155, VIOLET, alpha)
                 circle(pos, 30 + age * 105, GOLD, alpha)
                 for j in range(8):
