@@ -258,13 +258,15 @@ class CampaignRenderer(Renderer):
             self.hud(game)
             callout = getattr(game, 'boss_callout', None)
             if game.mode == 'play' and callout and callout.get('left', 0) > 0:
-                fade = min(1.0, callout['left'] / 0.55)
+                fade = min(1.0, callout['left'] / 0.6)
                 urgent = bool(callout.get('urgent'))
-                bg_c = (38, 14, 18) if urgent else (14, 22, 34)
-                bd_c = (242, 82, 88) if urgent else GOLD
-                rect(250, 514, 620, 56, bg_c, int(225 * fade))
-                rect(250, 514, 620, 56, bd_c, int(235 * fade), filled=False)
-                self.center(callout['title'], 552, 18, (255, 130, 120) if urgent else GOLD)
+                bg_c = (42, 12, 18) if urgent else (12, 20, 32)
+                bd_c = (248, 86, 92) if urgent else GOLD
+                pulse = int(20 * math.sin(self.visual_time * 8))
+                rect(210, 512, 700, 62, bg_c, int(232 * fade))
+                rect(210, 512, 700, 62, bd_c, min(255, max(0, int((235 + pulse) * fade))), filled=False)
+                rect(213, 515, 694, 56, bd_c, int(90 * fade), filled=False)
+                self.center(callout['title'], 554, 18, (255, 130, 120) if urgent else GOLD)
                 self.center(callout['line'], 528, 16, WHITE)
             if game.mode == 'play' and game.index == 0 and getattr(game, 'tutorial_step', 3) < 3 and game.toast_left <= 0:
                 hints = (

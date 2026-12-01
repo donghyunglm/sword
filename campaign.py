@@ -25,24 +25,29 @@ BOSS_RUSH_STAGES = (2, 6, 10, 13, 14)
 
 BOSS_DIALOGUES = {
     "boar_lord": (
-        ("마족화된 큰 멧돼지", "숲을 짓밟는 거대한 짐승이 바위를 향해 포효한다!"),
-        ("마족화된 큰 멧돼지 · 광폭화", "분노의 울부짖음! 숲의 늑대 2마리가 사냥에 합류한다!"),
+        ("BOSS · 마족화된 큰 멧돼지", "「크르르륵…! 숲을 침범한 작은 먹잇감, 뼈째 들이받아 주마!」"),
+        ("마족화된 큰 멧돼지 · 광폭화!", "「그아아악!! 늑대들아, 저 녀석을 물어뜯어라!」"),
+        ("마족화된 큰 멧돼지 격파", "「크으윽… 거대한 짐승이 요새 열쇠를 남기고 쓰러졌다.」"),
     ),
     "fire_guardian": (
-        ("불타는 지킴이", "잿더미의 성채에 발을 들인 자, 불꽃에 삼켜지리라."),
-        ("불타는 지킴이 · 2페이즈", "성채의 불꽃이여 깨어나라! 화염 호위가 몰려온다!"),
+        ("BOSS · 불타는 지킴이", "「잿더미 성채에 기어든 어리석은 자여, 화염에 삼켜지리라!」"),
+        ("불타는 지킴이 · 2페이즈!", "「타올라라 성채의 불길이여! 한 줌 재조차 남기지 마라!」"),
+        ("불타는 지킴이 격파", "「이 불꽃이… 꺼지다니… 용의 분노가 너를 기다린다…」"),
     ),
     "ice_guardian": (
-        ("얼음 수호수", "만년 설원의 침입자는 영원한 빙벽 속에 봉인된다."),
-        ("얼음 수호수 · 2페이즈", "혹한의 울부짖음! 서리 늑대 2마리가 덮쳐온다!"),
+        ("BOSS · 얼음 수호수", "「만년 설원의 침입자여, 영원한 빙벽 속에 얼어붙어라!」"),
+        ("얼음 수호수 · 2페이즈!", "「혹한의 눈보라여! 서리 무리여, 침입자를 얼려버려라!」"),
+        ("얼음 수호수 격파", "「얼음 갑주가… 산산이… 네 불꽃은 만만치 않구나…」"),
     ),
     "knight": (
-        ("성문 수호기사", "왕좌로 향하는 자, 먼저 내 대검과 방패를 넘어라."),
-        ("성문 수호기사 · 2페이즈", "성문을 사수하라! 기사단 파수병들이 진형을 펼친다!"),
+        ("BOSS · 성문 수호기사", "「왕좌로 향하는 자여, 먼저 내 대검과 방패를 넘어라!」"),
+        ("성문 수호기사 · 2페이즈!", "「성문을 사수하라! 기사단 파수병들이여, 진형을 펼쳐라!」"),
+        ("성문 수호기사 격파", "「훌륭한 검술이다… 왕좌의 인장을 받아 마룡에게 나아가라…」"),
     ),
     "final_dragon": (
-        ("부모를 앗아간 마룡", "그날 밤 살아남은 어린 검사가 여기까지 기어왔구나."),
-        ("부모를 앗아간 마룡 · 2페이즈", "어리석은 복수여! 하늘의 유성과 주술 결정으로 끝을 내주마!"),
+        ("FINAL BOSS · 부모를 앗아간 마룡", "「그날 밤 살아남은 어린 검사가 여기까지 기어왔구나. 가소롭군!」"),
+        ("부모를 앗아간 마룡 · 2페이즈!", "「감히 내 비늘을 베다니! 하늘의 유성과 저주로 끝을 내주마!」"),
+        ("부모를 앗아간 마룡 격파", "「크아아악!! 네 검에 깃든 잔영이… 마침내 나를…!」"),
     ),
 }
 BOSS_ESCORTS = {
@@ -328,7 +333,7 @@ class CampaignGame(LegacyGame):
             self._gimmick_pulse_timer = 4.5
             if boss in BOSS_DIALOGUES:
                 title, line = BOSS_DIALOGUES[boss][0]
-                self.boss_callout = {"title": title, "line": line, "left": 3.6, "urgent": False}
+                self.boss_callout = {"title": title, "line": line, "left": 4.8, "urgent": False}
         elif boss:
             self.spawn_loot(data.get('boss_loot', {}), data['id'] + ':boss',
                             Vec(*data.get('boss_pos', [560, 460])), restored=True)
@@ -1144,6 +1149,10 @@ class CampaignGame(LegacyGame):
         self._update_boss_room(c, dt)
         if self._boss and self._boss.hp <= 0:
             self.corpses.append([self._boss, 0])
+            boss_key = self.stage.get("boss")
+            if boss_key in BOSS_DIALOGUES and len(BOSS_DIALOGUES[boss_key]) >= 3:
+                title, line = BOSS_DIALOGUES[boss_key][2]
+                self.boss_callout = {"title": title, "line": line, "left": 3.4, "urgent": False}
             c.devices = [d for d in c.devices if d.kind != "crystal"]
             self._boss_gimmicks.clear()
             for escort in [e for e in c.enemies if getattr(e, "summoned", False) and e.hp > 0]:
@@ -1260,7 +1269,7 @@ class CampaignGame(LegacyGame):
             self._boss_escorts_spawned = True
             if boss_key in BOSS_DIALOGUES:
                 title, line = BOSS_DIALOGUES[boss_key][1]
-                self.boss_callout = {"title": title, "line": line, "left": 3.6, "urgent": True}
+                self.boss_callout = {"title": title, "line": line, "left": 4.2, "urgent": True}
             occupied = [e.pos for e in c.enemies]
             for kind, desired in zip(BOSS_ESCORTS.get(boss_key, ()), (Vec(245, 315), Vec(875, 315))):
                 pos = spawn_position(c.arena, desired, c.player.pos, 18, occupied)
