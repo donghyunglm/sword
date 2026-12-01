@@ -24,8 +24,8 @@ class CampaignRenderer(Renderer):
             if candidate.exists():
                 self.title_bg = p.load_image(str(candidate))
                 break
-        for prefix in ('opening', 'ending'):
-            for i in range(1, 5):
+        for prefix, count in (('opening', 4), ('ending', 4), ('chapter_2', 2), ('chapter_3', 2), ('chapter_4', 2)):
+            for i in range(1, count + 1):
                 key = f'{prefix}_{i}'
                 for ext in ('.png', '.jpg'):
                     candidate = root / (key + ext)
@@ -130,7 +130,7 @@ class CampaignRenderer(Renderer):
 
     def draw(self, game):
         self._active_game = game
-        if game.mode in ('opening', 'ending') and getattr(game, 'cutscene', None):
+        if game.mode in ('opening', 'ending', 'chapter') and getattr(game, 'cutscene', None):
             p.clear_canvas()
             self.cutscene(game)
             return
@@ -296,8 +296,8 @@ class CampaignRenderer(Renderer):
         t = self.visual_time
         custom = self.cutscene_images.get(scene['id'])
         if custom:
-            custom.draw(560, 440, 1120, 560)
-            rect(0, 200, 1120, 470, INK, 75)
+            zoom = 1.0 + min(0.055, cs.elapsed * 0.01)
+            custom.draw(560, 440, int(1120 * zoom), int(560 * zoom))
         else:
             self.image(scene['bg'], 560, 440, 1120, 560)
             veil = 135 if scene['mood'] in ('fire', 'afterimage', 'burst') else 110
@@ -336,6 +336,47 @@ class CampaignRenderer(Renderer):
                     gx = 80 + (i * 53 + t * 18) % 960
                     gy = 230 + (i * 71 + t * 24) % 390
                     circle(Vec(gx, gy), 3, GOLD, 155, True)
+        # 계절 전환 실시간 파티클 + 전투 검격 섬광 연출
+        season_fx = scene.get('season_fx')
+        if season_fx == 'forest_to_fire':
+            for i in range(36):
+                px = (i * 37 + t * (85 + (i % 4) * 20)) % 1120
+                py = 230 + ((i * 67 + (-1 if px < 560 else 1) * t * (48 + (i % 3) * 18)) % 420)
+                if px < 560:
+                    col = (118, 205, 110) if i % 2 else (218, 165, 76)
+                    circle(Vec(px, py), 3 + (i % 2), col, 200, True)
+                else:
+                    col = FIRE if i % 2 else GOLD
+                    circle(Vec(px, py), 3 + (i % 3), col, 220, True)
+        elif season_fx == 'fire_to_snow':
+            for i in range(40):
+                px = (i * 31 + t * (120 if i % 2 else 70)) % 1120
+                if px < 520:
+                    py = 230 + ((i * 59 + t * 68) % 420)
+                    circle(Vec(px, py), 3 + (i % 2), FIRE if i % 2 else GOLD, 215, True)
+                else:
+                    py = 650 - ((i * 53 + t * 95) % 420)
+                    circle(Vec(px, py), 2 + (i % 3), (220, 244, 255), 220, True)
+        elif season_fx == 'snow_to_arcane':
+            for i in range(40):
+                px = (i * 29 + t * 110) % 1120
+                if px < 520:
+                    py = 650 - ((i * 57 + t * 88) % 420)
+                    circle(Vec(px, py), 2 + (i % 2), (210, 238, 255), 205, True)
+                else:
+                    py = 230 + ((i * 61 + t * 55) % 420)
+                    col = VIOLET if i % 2 else GOLD
+                    circle(Vec(px, py), 3 + (i % 2), col, 225, True)
+        if scene.get('battle_flash') and cs.elapsed < 0.65:
+            ratio = 1.0 - cs.elapsed / 0.65
+            s_key = scene.get('slash_color', 'cyan')
+            scol = FIRE if s_key == 'fire' else (160, 225, 255) if s_key == 'ice' else GOLD if s_key == 'burst' else CYAN
+            alpha = int(235 * ratio)
+            for off in (-7, -3, 0, 3, 7):
+                c_line = WHITE if abs(off) <= 3 else scol
+                line(Vec(110, 275 + off), Vec(1010, 595 + off), c_line, alpha)
+            if cs.elapsed < 0.16:
+                rect(0, 215, 1120, 450, WHITE, int(110 * (1.0 - cs.elapsed / 0.16)))
         # 시네마틱 상·하단 레터박스
         rect(0, 665, 1120, 95, INK, 255)
         rect(0, 664, 1120, 2, GOLD, 175)

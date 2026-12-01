@@ -34,7 +34,7 @@ def capture_png(path, pico):
 
 def prepare_scene(game, name):
     """스모크 테스트 전용 장면. 사용자의 진행 저장을 건드리지 않는다."""
-    if name in ("opening", "ending"):
+    if name in ("opening", "ending", "chapter_2", "chapter_3", "chapter_4"):
         game.new_game()
         game.start_cutscene(name)
         game.cutscene.elapsed = game.cutscene.reveal_time
@@ -161,7 +161,7 @@ def main(argv=None):
     parser.add_argument("--element-demo", action="store_true", help="저장하지 않고 3-6 원소 체험으로 바로 시작")
     parser.add_argument("--combat-demo", action="store_true", help="저장하지 않고 2-4 자동 잔영 전투로 바로 시작")
     parser.add_argument("--smoke-test", action="store_true", help="정해진 프레임 후 종료하는 렌더 검사")
-    parser.add_argument("--scene", choices=("opening", "ending", "hub", "forge", "map", "title", "select", "play", "boss", "fortress", "devices", "knight", "chain", "beacon", "weapon-frost", "weapon-shatter", "transit",
+    parser.add_argument("--scene", choices=("opening", "ending", "chapter_2", "chapter_3", "chapter_4", "hub", "forge", "map", "title", "select", "play", "boss", "fortress", "devices", "knight", "chain", "beacon", "weapon-frost", "weapon-shatter", "transit",
                                             "sanctuary", "dragon", "dragon-dual", "dragon-windup", "dragon-attack", "final", "element-ice", "element-fire", "fire-volley", "inventory", "parry",
                                             "upgrade", "defeat", "victory"), default="play")
     parser.add_argument("--frames", type=int, default=120)
@@ -240,7 +240,7 @@ def main(argv=None):
                     game.pointer_pos = mouse_pos
                     if game.mode == "play" and not game.paused:
                         game.combat.aim_at(mouse_pos)
-                    if game.mode in ("opening", "ending"):
+                    if game.mode in ("opening", "ending", "chapter"):
                         if event.button == 1:
                             game.advance_cutscene()
                         continue
@@ -287,7 +287,7 @@ def main(argv=None):
                         renderer.debug = not renderer.debug
                     if key == pico.SDLK_m:
                         renderer.audio_enabled = audio.toggle()
-                    if game.mode in ("opening", "ending"):
+                    if game.mode in ("opening", "ending", "chapter"):
                         if key in (pico.SDLK_RETURN, pico.SDLK_SPACE):
                             game.advance_cutscene()
                         elif key == pico.SDLK_ESCAPE:

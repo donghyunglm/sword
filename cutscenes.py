@@ -86,6 +86,93 @@ ENDING_SCENES = (
     },
 )
 
+CHAPTER_SCENES = {
+    "chapter_2": (
+        {
+            "id": "chapter_2_1",
+            "bg": "fortress_burned_outer",
+            "mood": "fire",
+            "season_fx": "forest_to_fire",
+            "battle_flash": True,
+            "slash_color": "cyan",
+            "title": "CHAPTER II · 계절의 경계 : 타오르는 외곽",
+            "lines": (
+                "푸른 숲의 바람이 순식간에 뜨거운 잿더미와 화염의 폭풍으로 뒤바뀐다.",
+                "검사는 잔영의 궤적을 남기며 불타는 요새의 경계선으로 단숨에 뛰어든다.",
+            ),
+        },
+        {
+            "id": "chapter_2_2",
+            "bg": "fortress_burned_barracks",
+            "mood": "fire",
+            "season_fx": "forest_to_fire",
+            "battle_flash": True,
+            "slash_color": "fire",
+            "title": "CHAPTER II · 불타는 요새 돌파전",
+            "lines": (
+                "성벽을 지키는 마족 파수병과 화염 마법사의 포위망을 잔상 연쇄로 갈라버린다!",
+                "불씨 조각과 화염의 핵을 확보해, 다음 땅을 열 원소의 힘을 벼려내라.",
+            ),
+        },
+    ),
+    "chapter_3": (
+        {
+            "id": "chapter_3_1",
+            "bg": "frozen_land_entrance",
+            "mood": "afterimage",
+            "season_fx": "fire_to_snow",
+            "battle_flash": True,
+            "slash_color": "fire",
+            "title": "CHAPTER III · 계절의 경계 : 몰아치는 혹한",
+            "lines": (
+                "불타는 요새의 열기가 멎는 순간, 뼈를 에이는 눈보라와 빙벽이 시야를 덮는다.",
+                "불씨와 눈발이 뒤섞인 경계선 너머로, 검사는 멈추지 않고 발을 내딛는다.",
+            ),
+        },
+        {
+            "id": "chapter_3_2",
+            "bg": "frozen_land_valley",
+            "mood": "afterimage",
+            "season_fx": "fire_to_snow",
+            "battle_flash": True,
+            "slash_color": "ice",
+            "title": "CHAPTER III · 화염과 서리의 격돌",
+            "lines": (
+                "불의 돌을 해방한 잔영 불화살이 얼음 관문과 서리 짐승의 무리를 산산조각 낸다!",
+                "혹한의 끝에서 빙결의 핵을 얻고, 마룡의 성으로 향할 마지막 힘을 완성하라.",
+            ),
+        },
+    ),
+    "chapter_4": (
+        {
+            "id": "chapter_4_1",
+            "bg": "fortress",
+            "mood": "burst",
+            "season_fx": "snow_to_arcane",
+            "battle_flash": True,
+            "slash_color": "ice",
+            "title": "CHAPTER IV · 계절의 경계 : 붉은 달의 성채",
+            "lines": (
+                "휘몰아치던 눈보라가 멎고, 붉은 달 아래 보랏빛 마력 폭풍이 하늘을 뒤덮는다.",
+                "불과 얼음, 모든 잔영을 품은 검사가 마침내 부모의 원수가 기다리는 성에 닿았다.",
+            ),
+        },
+        {
+            "id": "chapter_4_2",
+            "bg": "sanctuary",
+            "mood": "burst",
+            "season_fx": "snow_to_arcane",
+            "battle_flash": True,
+            "slash_color": "burst",
+            "title": "CHAPTER IV · 최후의 돌파 : 용의 성",
+            "lines": (
+                "성문 앞 어둠의 기사단을 잔영 일섬으로 가르고, 마룡이 내려다보는 왕좌로 나아간다!",
+                "모든 계절과 시련을 넘어선 마지막 복수가 지금 시작된다.",
+            ),
+        },
+    ),
+}
+
 CHARS_PER_SEC = 28.0
 AUTO_HOLD = 4.2
 
@@ -93,7 +180,12 @@ AUTO_HOLD = 4.2
 class CutscenePlayer:
     def __init__(self, kind):
         self.kind = kind
-        self.scenes = OPENING_SCENES if kind == "opening" else ENDING_SCENES
+        if kind == "opening":
+            self.scenes = OPENING_SCENES
+        elif kind == "ending":
+            self.scenes = ENDING_SCENES
+        else:
+            self.scenes = CHAPTER_SCENES[kind]
         self.index = 0
         self.elapsed = 0.0
         self.done = False

@@ -1,6 +1,6 @@
 import unittest
 from campaign import CampaignGame
-from cutscenes import OPENING_SCENES, ENDING_SCENES
+from cutscenes import OPENING_SCENES, ENDING_SCENES, CHAPTER_SCENES
 
 
 class CutsceneTests(unittest.TestCase):
@@ -43,6 +43,25 @@ class CutsceneTests(unittest.TestCase):
         self.assertTrue(g.skip_cutscene())
         self.assertEqual(g.mode, 'victory')
         self.assertIsNone(g.cutscene)
+
+    def test_first_region_entry_plays_seasonal_battle_cutscene_once(self):
+        g = CampaignGame('.cache/unused-chapter-cutscene.json')
+        g.new_game()
+        g.cleared = [0, 1, 2]
+        g.map_region = 1
+        self.assertTrue(g.launch_region())
+        self.assertEqual(g.mode, 'chapter')
+        self.assertEqual(g.cutscene.kind, 'chapter_2')
+        self.assertEqual(len(g.cutscene.scenes), len(CHAPTER_SCENES['chapter_2']))
+        self.assertTrue(g.skip_cutscene())
+        self.assertEqual(g.mode, 'play')
+        self.assertEqual(g.index, 3)
+        # Re-entering the same region should go straight to play without replaying
+        g.enter_hub()
+        g.map_region = 1
+        self.assertTrue(g.launch_region())
+        self.assertEqual(g.mode, 'play')
+        self.assertEqual(g.index, 3)
 
 
 if __name__ == '__main__':

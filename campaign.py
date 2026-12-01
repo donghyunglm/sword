@@ -53,6 +53,7 @@ class CampaignGame(LegacyGame):
         self._stage_kills = 0
         self._stage_parries = 0
         self.cutscene = None
+        self._pending_stage = None
 
     def snapshot(self, phase=None):
         phase = phase or self.mode
@@ -115,17 +116,23 @@ class CampaignGame(LegacyGame):
         else:
             self.tell("부모를 죽인 용은 자신의 성으로 돌아갔다. 숲을 지나 놈을 찾아가자.", 7)
 
-    def start_cutscene(self, kind):
+    def start_cutscene(self, kind, next_stage=None):
         self.cutscene = CutscenePlayer(kind)
-        self.mode = kind
+        self.mode = "chapter" if kind.startswith("chapter_") else kind
+        self._pending_stage = next_stage
         self.paused = False
         self.inventory_open = False
+        if kind.startswith("chapter_"):
+            self.combat.events.append(("burst", self.combat.player.pos))
 
     def advance_cutscene(self):
         if not self.cutscene:
             return False
+        prev_index = self.cutscene.index
         if self.cutscene.advance():
             self._finish_cutscene()
+        elif self.cutscene.index != prev_index and self.cutscene.kind.startswith("chapter_"):
+            self.combat.events.append(("chain_hit", self.combat.player.pos))
         return True
 
     def skip_cutscene(self):
@@ -137,10 +144,14 @@ class CampaignGame(LegacyGame):
 
     def _finish_cutscene(self):
         kind = self.cutscene.kind if self.cutscene else self.mode
+        pending = self._pending_stage
         self.cutscene = None
+        self._pending_stage = None
         if kind == "opening":
             self.enter_hub()
             self.tell("거점에서 장비를 정비하고 아래쪽 출구로 숲에 출발하세요.", 6)
+        elif kind.startswith("chapter_"):
+            self.load_stage(0 if pending is None else pending, weapon=self.combat.player.weapon)
         else:
             self.mode = "victory"
             self.persist("victory")
@@ -648,6 +659,13 @@ class CampaignGame(LegacyGame):
             return False
         region = REGIONS[self.map_region]
         index = next(i for i in range(region["start"], region["end"] + 1) if i not in self.cleared)
+        if self.map_region in (1, 2, 3):
+            chapter_key = f"chapter_seen:{self.map_region + 1}"
+            if chapter_key not in self.collected:
+                self.collected.add(chapter_key)
+                self.persist("hub")
+                self.start_cutscene(f"chapter_{self.map_region + 1}", next_stage=index)
+                return True
         self.load_stage(index, weapon=self.combat.player.weapon)
         return True
 
@@ -724,9 +742,12 @@ class CampaignGame(LegacyGame):
         self.update_pickup(dt)
         self.toast_left = max(0, self.toast_left - dt)
         self.forge_flash = max(0, self.forge_flash - dt)
-        if self.mode in ("opening", "ending") and self.cutscene:
+        if self.mode in ("opening", "ending", "chapter") and self.cutscene:
+            prev_idx = self.cutscene.index
             if self.cutscene.update(dt):
                 self._finish_cutscene()
+            elif self.cutscene and self.cutscene.index != prev_idx and self.cutscene.kind.startswith("chapter_"):
+                self.combat.events.append(("chain_hit", self.combat.player.pos))
             return
         if self.mode == "transit":
             self.transit_progress = min(1, self.transit_progress + dt / .35)
