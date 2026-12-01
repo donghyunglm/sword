@@ -1,7 +1,7 @@
-"""외부 오디오 우선 로더 + 합성 BGM/효과음 폴백.
+"""외부 오디오 우선 로더 + 맵·보스 테마별 멀티 악기 합성 BGM/효과음 폴백.
 
 assets/sounds/ 폴더에 외부 오디오 파일(.ogg/.mp3/.wav)을 넣으면 자동으로 우선 재생하고,
-없는 항목은 .cache/sounds/v2/에 합성 WAV를 생성해 사용한다.
+없는 항목은 .cache/sounds/v3/에 맵 특성에 맞춘 합성 WAV를 생성해 사용한다.
 """
 
 from array import array
@@ -12,9 +12,23 @@ import wave
 
 ROOT = Path(__file__).resolve().parent
 EXTERNAL_DIR = ROOT / "assets" / "sounds"
-CACHE_DIR = ROOT / ".cache" / "sounds" / "v2"
+CACHE_DIR = ROOT / ".cache" / "sounds" / "v3"
 
-BGM_NAMES = ("bgm_hub", "bgm_battle", "bgm_boss")
+BGM_NAMES = (
+    "bgm_hub",
+    "bgm_forest",
+    "bgm_fortress",
+    "bgm_frozen",
+    "bgm_sanctuary",
+    "bgm_boss",
+    "bgm_dragon",
+)
+THEME_TO_BGM = {
+    "forest": "bgm_forest",
+    "fortress": "bgm_fortress",
+    "frozen": "bgm_frozen",
+    "sanctuary": "bgm_sanctuary",
+}
 CHAIN_NOTES = (523.25, 587.33, 659.25, 783.99, 1046.50)
 
 # (시작 주파수, 끝 주파수, 길이(초), 노이즈 비율, 배음 강도)
@@ -23,6 +37,7 @@ SFX_SPECS = {
     "slash": (920, 220, 0.11, 0.45, 0.25),
     "combo_finish": (1180, 180, 0.18, 0.5, 0.45),
     "burst_slash": (1620, 140, 0.36, 0.55, 0.6),
+    "burst": (1440, 220, 0.32, 0.45, 0.55),
     "parry_success": (1320, 1980, 0.22, 0.15, 0.5),
     "parry_ready": (680, 1040, 0.06, 0.1, 0.2),
     "shield_break": (1240, 150, 0.26, 0.4, 0.45),
@@ -97,41 +112,224 @@ def _midi_hz(note):
     return 440.0 * (2.0 ** ((note - 69) / 12.0))
 
 
-def _synth_bgm(path, kind):
-    """외부 BGM이 없을 때 사용할 짧은 다크 판타지 칩튠 루프."""
-    rate = 16000
-    if kind == "bgm_hub":
-        step = 0.28
-        chords = ((57, 60, 64, 69), (53, 57, 60, 65), (55, 59, 62, 67), (52, 56, 59, 64))
-        bass = (45, 41, 43, 40)
-        gain, bright = 2400, 0.25
-    elif kind == "bgm_boss":
-        step = 0.14
-        chords = ((57, 60, 64, 69), (58, 62, 65, 70), (55, 58, 62, 67), (52, 56, 59, 64))
-        bass = (45, 46, 43, 40)
-        gain, bright = 2800, 0.55
-    else:  # bgm_battle
-        step = 0.18
-        chords = ((57, 60, 64, 67), (50, 53, 57, 62), (53, 57, 60, 64), (52, 56, 59, 64))
-        bass = (45, 38, 41, 40)
-        gain, bright = 2500, 0.38
+def _tri(phase):
+    return (2.0 / math.pi) * math.asin(math.sin(phase))
 
-    samples = array("h")
-    step_frames = int(rate * step)
-    for bar, chord in enumerate(chords):
-        bass_hz = _midi_hz(bass[bar])
-        pattern = (chord[0], chord[1], chord[2], chord[3], chord[2], chord[1], chord[3], chord[2])
-        for beat, note in enumerate(pattern):
-            mel_hz = _midi_hz(note)
+
+def _saw_soft(phase):
+    return math.sin(phase) + 0.45 * math.sin(phase * 2.0) + 0.22 * math.sin(phase * 3.0)
+
+
+def _organ(phase):
+    return (0.55 * math.sin(phase) + 0.32 * math.sin(phase * 2.0)
+            + 0.20 * math.sin(phase * 3.0) + 0.14 * math.sin(phase * 4.0)
+            + 0.18 * math.sin(phase * 0.5))
+
+
+def _crystal_bell(t, hz):
+    # FM 크리스탈 차임(혹한의 땅 얼음 종소리)
+    mod = math.sin(math.tau * hz * 2.756 * t) * 1.4 * math.exp(-t * 4.8)
+    return math.sin(math.tau * hz * t + mod) * 0.72 + 0.28 * math.sin(math.tau * hz * 2.0 * t)
+
+
+def _synth_bgm(path, kind):
+    """맵·보스 특성에 맞춰 악기·조성·리듬·환경음이 완전히 다른 루프 WAV를 합성한다."""
+    rate = 22050
+    specs = {
+        # 거점: 따뜻한 하프·류트 + 깊은 첼로 + 은은한 모닥불
+        "bgm_hub": dict(
+            step=0.32, gain=2800, inst="harp", amb="hearth", drum="none",
+            chords=((57, 60, 64, 69), (53, 57, 60, 65), (55, 59, 62, 67), (52, 56, 59, 64)),
+            bass=(45, 41, 43, 40),
+            mel=((0, 2, 3, 2, 1, 2, 0, -1), (0, 2, 3, 2, 1, 0, 2, -1)),
+        ),
+        # 1지역 마족화된 숲: 신비로운 D Dorian 플루트 + 우드 퍼커션 + 숲 바람
+        "bgm_forest": dict(
+            step=0.23, gain=2700, inst="flute", amb="wind", drum="wood",
+            chords=((62, 65, 69, 72), (60, 64, 67, 71), (58, 62, 65, 69), (60, 64, 69, 72)),
+            bass=(50, 48, 46, 45),
+            mel=((0, 1, 2, 3, 2, 1, 0, 2), (3, 2, 1, 0, 1, 2, 3, 1)),
+        ),
+        # 2지역 불타는 요새: E Phrygian Dominant 강렬한 전쟁북 + 모루 금속음 + 화염 크래클
+        "bgm_fortress": dict(
+            step=0.175, gain=3100, inst="brass", amb="fire", drum="war",
+            chords=((52, 56, 59, 64), (53, 57, 60, 65), (55, 59, 62, 67), (53, 56, 59, 64)),
+            bass=(40, 41, 43, 41),
+            mel=((0, 0, 1, 2, 3, 2, 1, 0), (0, 2, 3, 2, 1, 2, 1, 0)),
+        ),
+        # 3지역 혹한의 땅: 투명한 얼음 크리스탈 벨 + 차가운 패드 + 눈보라 바람
+        "bgm_frozen": dict(
+            step=0.26, gain=2750, inst="bell", amb="blizzard", drum="frost",
+            chords=((66, 69, 73, 78), (62, 66, 69, 74), (64, 68, 71, 76), (61, 65, 68, 73)),
+            bass=(42, 38, 40, 37),
+            mel=((3, 2, 1, 0, 2, 3, 1, -1), (3, 1, 2, 0, 3, 2, 0, -1)),
+        ),
+        # 4지역 용의 성: 웅장한 C Harmonic Minor 파이프 오르간 + 팀파니
+        "bgm_sanctuary": dict(
+            step=0.21, gain=3000, inst="organ", amb="storm", drum="timpani",
+            chords=((60, 63, 67, 72), (56, 60, 63, 68), (58, 62, 65, 70), (55, 59, 62, 67)),
+            bass=(36, 32, 34, 31),
+            mel=((0, 2, 3, 2, 1, 3, 2, 0), (3, 2, 1, 0, 2, 1, 3, 2)),
+        ),
+        # 지역 보스전 & 보스 러시: 148 BPM 질주형 스트링·신스 + 더블 킥
+        "bgm_boss": dict(
+            step=0.145, gain=3200, inst="lead", amb="none", drum="boss",
+            chords=((62, 65, 69, 74), (63, 67, 70, 75), (60, 63, 67, 72), (57, 61, 64, 69)),
+            bass=(38, 39, 36, 33),
+            mel=((0, 2, 3, 2, 1, 2, 3, 1), (3, 2, 3, 1, 2, 0, 1, 2)),
+        ),
+        # 4-4 최종 마룡전: 고딕 오르간 + 포효 브라스 + 초고속 드럼 클라이맥스
+        "bgm_dragon": dict(
+            step=0.13, gain=3350, inst="dragon", amb="storm", drum="dragon",
+            chords=((60, 63, 67, 72), (61, 65, 68, 73), (58, 62, 65, 70), (55, 59, 62, 67)),
+            bass=(36, 37, 34, 31),
+            mel=((0, 3, 2, 3, 1, 3, 2, 1), (3, 2, 1, 3, 2, 0, 2, 3)),
+        ),
+    }
+    cfg = specs.get(kind, specs["bgm_forest"])
+    step_frames = int(rate * cfg["step"])
+    total_steps = len(cfg["chords"]) * 8
+    total_frames = total_steps * step_frames
+    buf = [0.0] * total_frames
+    rng = random.Random(sum(ord(c) * (idx + 1) for idx, c in enumerate(kind)))
+
+    # 1) 환경음(앰비언스) 레이어: 맵마다 체감되는 공기감을 부드럽게 깐다.
+    amb = cfg["amb"]
+    lp = 0.0
+    lp2 = 0.0
+    for n in range(total_frames):
+        t = n / rate
+        white = rng.uniform(-1.0, 1.0)
+        if amb == "wind":
+            lp += 0.035 * (white - lp)
+            swirl = 0.55 + 0.45 * math.sin(math.tau * 0.25 * t)
+            buf[n] += lp * 0.14 * swirl
+        elif amb == "blizzard":
+            lp += 0.09 * (white - lp)
+            howl = math.sin(math.tau * (340 + 75 * math.sin(math.tau * 0.32 * t)) * t) * 0.04
+            gust = 0.55 + 0.45 * math.sin(math.tau * 0.42 * t)
+            buf[n] += (lp * 0.22 + howl) * gust
+        elif amb == "fire":
+            lp += 0.04 * (white - lp)
+            crackle = (white * 0.28) if rng.random() < 0.0035 else 0.0
+            buf[n] += lp * 0.12 + crackle
+        elif amb == "hearth":
+            lp += 0.025 * (white - lp)
+            crackle = (white * 0.14) if rng.random() < 0.0018 else 0.0
+            buf[n] += lp * 0.07 + crackle
+        elif amb == "storm":
+            lp += 0.02 * (white - lp)
+            lp2 += 0.008 * (lp - lp2)
+            buf[n] += lp2 * 0.28
+
+    # 2) 멜로디 · 화음 패드 · 베이스 · 리듬 타악기
+    inst = cfg["inst"]
+    drum = cfg["drum"]
+    for bar, chord in enumerate(cfg["chords"]):
+        bass_hz = _midi_hz(cfg["bass"][bar])
+        pad_hzs = (_midi_hz(chord[0] - 12), _midi_hz(chord[1] - 12), _midi_hz(chord[2] - 12))
+        pat = cfg["mel"][bar % len(cfg["mel"])]
+        for beat in range(8):
+            idx_note = pat[beat]
+            mel_hz = _midi_hz(chord[idx_note]) if idx_note >= 0 else 0.0
+            base_offset = (bar * 8 + beat) * step_frames
             for i in range(step_frames):
                 t = i / rate
                 frac = i / step_frames
-                m_env = min(1.0, i / 45.0) * ((1.0 - frac) ** 1.2)
-                b_env = min(1.0, i / 40.0) * (0.85 if beat % 2 == 0 else 0.45)
-                mel = math.sin(math.tau * mel_hz * t) + bright * 0.35 * math.sin(math.tau * mel_hz * 2 * t)
-                bas = math.sin(math.tau * bass_hz * t) * 0.55
-                val = max(-1.0, min(1.0, (mel * m_env * 0.65 + bas * b_env * 0.6)))
-                samples.append(int(val * gain))
+                g_t = (base_offset + i) / rate
+                val = 0.0
+
+                # 패드 / 베이스
+                if inst == "harp":
+                    b_env = math.exp(-t * 2.2) * (0.9 if beat % 4 == 0 else 0.35)
+                    val += _tri(math.tau * bass_hz * g_t) * 0.42 * b_env
+                    val += 0.14 * math.sin(math.tau * pad_hzs[0] * g_t)
+                elif inst == "flute":
+                    b_env = min(1.0, i / 80.0) * (0.65 if beat % 2 == 0 else 0.35)
+                    val += _tri(math.tau * bass_hz * g_t) * 0.34 * b_env
+                    val += 0.11 * (math.sin(math.tau * pad_hzs[0] * g_t) + math.sin(math.tau * pad_hzs[2] * g_t))
+                elif inst == "brass":
+                    b_env = min(1.0, i / 35.0) * ((1.0 - frac) ** 0.7)
+                    val += math.tanh(_saw_soft(math.tau * bass_hz * g_t) * 1.35) * 0.40 * b_env
+                elif inst == "bell":
+                    pad = (math.sin(math.tau * pad_hzs[0] * g_t)
+                           + 0.7 * math.sin(math.tau * pad_hzs[1] * g_t)
+                           + 0.6 * math.sin(math.tau * pad_hzs[2] * g_t)) * 0.14
+                    val += pad + math.sin(math.tau * bass_hz * g_t) * 0.28 * math.exp(-frac * 1.4)
+                elif inst in ("organ", "dragon"):
+                    org_pad = (_organ(math.tau * pad_hzs[0] * g_t)
+                               + 0.75 * _organ(math.tau * pad_hzs[1] * g_t)
+                               + 0.75 * _organ(math.tau * pad_hzs[2] * g_t)) * 0.16
+                    b_env = 0.85 if beat % 2 == 0 else 0.55
+                    val += org_pad + _organ(math.tau * bass_hz * g_t) * 0.32 * b_env
+                else:  # boss lead
+                    b_env = min(1.0, i / 30.0) * (0.95 if beat % 2 == 0 else 0.6)
+                    val += math.tanh(_saw_soft(math.tau * bass_hz * g_t) * 1.2) * 0.38 * b_env
+
+                # 주선율 악기
+                if mel_hz > 0:
+                    if inst == "harp":
+                        env = min(1.0, i / 35.0) * math.exp(-t * 5.2)
+                        val += (_tri(math.tau * mel_hz * g_t) + 0.25 * math.sin(math.tau * mel_hz * 2 * g_t)) * 0.52 * env
+                    elif inst == "flute":
+                        vib = 1.0 + 0.008 * math.sin(math.tau * 5.5 * g_t)
+                        env = min(1.0, i / 280.0) * ((1.0 - frac) ** 0.75)
+                        val += (math.sin(math.tau * mel_hz * vib * t) + 0.18 * math.sin(math.tau * mel_hz * 2 * t)) * 0.44 * env
+                    elif inst == "brass":
+                        env = min(1.0, i / 90.0) * ((1.0 - frac) ** 0.9)
+                        val += math.tanh(_saw_soft(math.tau * mel_hz * g_t) * 1.25) * 0.38 * env
+                    elif inst == "bell":
+                        env = min(1.0, i / 25.0) * math.exp(-t * 4.4)
+                        val += _crystal_bell(t, mel_hz) * 0.50 * env
+                    elif inst == "organ":
+                        env = min(1.0, i / 120.0) * ((1.0 - frac * 0.55))
+                        val += _organ(math.tau * mel_hz * g_t) * 0.38 * env
+                    elif inst == "dragon":
+                        env = min(1.0, i / 45.0) * ((1.0 - frac) ** 0.65)
+                        val += (0.55 * _organ(math.tau * mel_hz * g_t)
+                                + 0.45 * math.tanh(_saw_soft(math.tau * mel_hz * 2.0 * g_t))) * 0.42 * env
+                    else:  # boss lead
+                        env = min(1.0, i / 40.0) * ((1.0 - frac) ** 0.85)
+                        val += _saw_soft(math.tau * mel_hz * g_t) * 0.38 * env
+
+                # 리듬 타악기
+                if drum == "wood" and beat in (0, 3, 6):
+                    if t < 0.045:
+                        val += math.sin(math.tau * (420 - 180 * (t / 0.045)) * t) * math.exp(-t * 65) * 0.32
+                elif drum == "frost" and beat in (0, 4):
+                    if t < 0.06:
+                        val += math.sin(math.tau * 2640 * t) * math.exp(-t * 50) * 0.14
+                elif drum == "timpani" and beat in (0, 4, 6):
+                    if t < 0.16:
+                        val += math.sin(math.tau * (98 - 32 * (t / 0.16)) * t) * math.exp(-t * 18) * 0.48
+                elif drum == "war":
+                    if beat in (0, 3, 4) and t < 0.11:
+                        val += math.sin(math.tau * (115 - 65 * (t / 0.11)) * t) * math.exp(-t * 28) * 0.52
+                    if beat in (2, 6) and t < 0.08:
+                        # 모루 금속음 + 스네어
+                        val += (math.sin(math.tau * 1480 * t) * 0.24 + rng.uniform(-1, 1) * 0.22) * math.exp(-t * 36)
+                elif drum in ("boss", "dragon"):
+                    kick_beats = (0, 2, 4, 6) if drum == "dragon" else (0, 3, 4)
+                    if beat in kick_beats and t < 0.095:
+                        val += math.sin(math.tau * (135 - 80 * (t / 0.095)) * t) * math.exp(-t * 32) * 0.55
+                    if beat in (2, 6) and t < 0.07:
+                        val += rng.uniform(-1.0, 1.0) * math.exp(-t * 42) * 0.32
+                    elif beat % 2 == 1 and t < 0.025:
+                        val += rng.uniform(-1.0, 1.0) * math.exp(-t * 90) * 0.12
+
+                buf[base_offset + i] += val
+
+    # 3) 루프 이음새 팝 잡음 방지용 120ms 크로스페이드
+    xfade = min(int(rate * 0.12), total_frames // 8)
+    for i in range(xfade):
+        w = i / xfade
+        buf[i] = buf[i] * w + buf[total_frames - xfade + i] * (1.0 - w)
+
+    samples = array("h")
+    gain = cfg["gain"]
+    for v in buf:
+        clamped = max(-1.0, min(1.0, v))
+        samples.append(int(clamped * gain))
     _write_wav(path, samples, rate)
 
 
@@ -173,7 +371,7 @@ class Audio:
                     if not path.exists():
                         _synth_bgm(path, bgm)
                 track = pico.load_music(str(path))
-                track.set_volume(26)
+                track.set_volume(28)
                 self.music[bgm] = track
         except (OSError, ValueError):
             self.enabled = False
@@ -192,18 +390,23 @@ class Audio:
         if name in self.sounds:
             self.sounds[name].play()
 
-    def sync_bgm(self, mode, has_boss=False):
+    def choose_bgm(self, mode, has_boss=False, theme=None, boss_kind=None, cutscene_kind=None):
+        if mode == "chapter":
+            chapter_map = {"chapter_2": "bgm_fortress", "chapter_3": "bgm_frozen", "chapter_4": "bgm_sanctuary"}
+            return chapter_map.get(cutscene_kind, "bgm_boss")
+        if mode in ("title", "opening", "ending", "hub", "forge", "map", "select", "victory", "rush_rest", "rush_victory"):
+            return "bgm_hub"
+        if mode == "play":
+            if has_boss:
+                return "bgm_dragon" if boss_kind == "final_dragon" else "bgm_boss"
+            return THEME_TO_BGM.get(theme, "bgm_forest")
+        return None
+
+    def sync_bgm(self, mode, has_boss=False, theme=None, boss_kind=None, cutscene_kind=None):
         if not self.enabled or not self.music:
             return
-        if mode == "chapter":
-            desired = "bgm_boss"
-        elif mode in ("title", "opening", "ending", "hub", "forge", "map", "select", "victory", "rush_rest", "rush_victory"):
-            desired = "bgm_hub"
-        elif mode == "play":
-            desired = "bgm_boss" if has_boss else "bgm_battle"
-        else:
-            return
-        if desired == self.current_bgm or desired not in self.music:
+        desired = self.choose_bgm(mode, has_boss, theme, boss_kind, cutscene_kind)
+        if not desired or desired == self.current_bgm or desired not in self.music:
             return
         self.stop_bgm()
         self.music[desired].repeat_play()

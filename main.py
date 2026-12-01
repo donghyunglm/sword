@@ -429,7 +429,13 @@ def main(argv=None):
             if not args.smoke_test and game.mode == "play" and not game.paused:
                 game.combat.aim_at(mouse_pos)
             has_boss = bool(game.stage.get("boss")) and any(e.hp > 0 for e in game.combat.enemies)
-            audio.sync_bgm(game.mode, has_boss)
+            audio.sync_bgm(
+                game.mode,
+                has_boss=has_boss,
+                theme=game.stage.get("theme"),
+                boss_kind=game.stage.get("boss"),
+                cutscene_kind=game.cutscene.kind if getattr(game, "cutscene", None) else None,
+            )
             for event, _ in game.combat.events:
                 audio.play(event)
             game.pointer_pos = mouse_pos
