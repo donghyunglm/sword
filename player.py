@@ -18,6 +18,7 @@ class Player:
     weapon: int = 1
     upgrades: dict = field(default_factory=lambda: dict.fromkeys(C.UPGRADES, 0))
     damage_taken: int = 0
+    last_damage: int = 0
     haste_left: float = 0.0
 
     def __post_init__(self):
@@ -48,6 +49,7 @@ class Player:
         dmg = max(1, int(round(amount)))
         self.hp = max(0, self.hp - dmg)
         self.damage_taken += dmg
+        self.last_damage = dmg
         self.invulnerable = 1.0
         return True
 

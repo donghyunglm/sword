@@ -242,6 +242,19 @@ class CampaignRenderer(Renderer):
             for kind, pos in getattr(game, 'pending_wave', []):
                 circle(pos, 28, GOLD, 180)
                 self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
+            if self.hurt_flash > 0:
+                hf = min(1.0, self.hurt_flash / 0.34)
+                # 부드러운 2단계 붉은 피격 비네트(외곽 진하게 + 안쪽 옅게 페더링)
+                rect(40, 108, 1040, 516, (210, 30, 42), int(46 * hf))
+                for pad, band, alpha_mul in ((0, 14, 150), (14, 20, 68)):
+                    a = int(alpha_mul * hf)
+                    rect(40 + pad, 108 + pad, 1040 - pad * 2, band, (235, 38, 52), a)
+                    rect(40 + pad, 624 - pad - band, 1040 - pad * 2, band, (235, 38, 52), a)
+                    rect(40 + pad, 108 + pad + band, band, 516 - (pad + band) * 2, (235, 38, 52), a)
+                    rect(1080 - pad - band, 108 + pad + band, band, 516 - (pad + band) * 2, (235, 38, 52), a)
+            elif self.impact_flash > 0:
+                rect(40, 108, 1040, 516, WHITE if self.impact_flash < 0.08 else (235, 70, 75),
+                     int(65 * self.impact_flash / 0.14))
             self.hud(game)
             if game.mode == 'play' and game.index == 0 and getattr(game, 'tutorial_step', 3) < 3 and game.toast_left <= 0:
                 hints = (

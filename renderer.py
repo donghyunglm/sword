@@ -83,6 +83,8 @@ class Renderer:
         self.shake = 0.0
         self.hitstop = 0.0
         self.impact_flash = 0.0
+        self.hurt_flash = 0.0
+        self.last_hurt_damage = 0
         self.animation_starts = {}
         self.visual_time = 0
         rng = random.Random(41)
@@ -125,7 +127,9 @@ class Renderer:
                         "combo_finish", "frost", "weapon_switch", "parry_ready", "parry_success", "shield_hit", "shield_break", "backstab"):
                 self.effects.append([kind, pos, 0.0])
             if kind == "hurt":
-                self.shake = 0.18
+                self.shake = max(self.shake, 0.24)
+                self.hurt_flash = 0.34
+                self.hitstop = max(self.hitstop, 0.055)
             if kind in ("chain_hit", "combo_finish", "fire_blast", "hazard_detonate_fire", "hazard_detonate_ice", "hazard_detonate_violet"):
                 self.shake = max(self.shake, 0.11 if kind.startswith("hazard_detonate") else 0.08 if kind != "chain_hit" else 0.06)
             if kind in ("recharge", "kill", "boss_hit"):
@@ -143,6 +147,7 @@ class Renderer:
         self.shake = max(0, self.shake - dt)
         self.hitstop = max(0, self.hitstop - dt)
         self.impact_flash = max(0, self.impact_flash - dt)
+        self.hurt_flash = max(0, self.hurt_flash - dt)
         for item in self.effects:
             item[2] += dt
         self.effects = [e for e in self.effects if e[2] < 0.7]
@@ -659,11 +664,22 @@ class Renderer:
                           else "stomp_attack" if draw_kind == "dragon" and state == "charge"
                           else state)
             sprite_state = "stun" if state == "stunned" else "tell" if state in ("windup", "tell") else "charge" if state in ("charge", "attack") else "idle"
-            if sprite and self.bank.draw(sprite + "_" + sprite_state, actor.pos, animation_time, direction, scale=2):
+            drew_custom = bool(sprite and self.bank.draw(sprite + "_" + sprite_state, actor.pos, animation_time, direction, scale=2))
+            if not drew_custom:
+                self.actor(draw_kind, actor.pos, direction, draw_state, alpha=alpha,
+                           flash=not is_player and actor.flash > 0,
+                           animation_time=animation_time)
+            if not is_player and actor.flash > 0:
+                is_boss_actor = draw_kind in ("guardian", "knight", "dragon", "fire_guardian", "ice_guardian") or actor.kind in ("guardian", "knight", "dragon")
+                f_alpha = int(min(1.0, actor.flash / 0.16) * 195)
+                hit_r = actor.radius + (14 if is_boss_actor else 6)
+                circle(actor.pos + Vec(0, 6), hit_r, WHITE, f_alpha // 2, True)
+                circle(actor.pos + Vec(0, 6), hit_r + 6, GOLD if is_boss_actor else CYAN, f_alpha)
+                if is_boss_actor:
+                    line(actor.pos + Vec(-hit_r, -hit_r * 0.4), actor.pos + Vec(hit_r, hit_r * 0.8), WHITE, f_alpha)
+                    line(actor.pos + Vec(-hit_r * 0.6, hit_r * 0.8), actor.pos + Vec(hit_r * 0.8, -hit_r * 0.4), GOLD, f_alpha)
+            if drew_custom:
                 continue
-            self.actor(draw_kind, actor.pos, direction, draw_state, alpha=alpha,
-                       flash=not is_player and actor.flash > 0,
-                       animation_time=animation_time)
             if is_player and (combat.element or actor.weapon == 2):
                 circle(actor.pos + Vec(0, -10), radius, aura, 98)
             if not is_player and actor.kind in ("boar", "sentinel") and actor.hp == 1:
@@ -747,6 +763,25 @@ class Renderer:
                      FROST if kind == "frost" else SHATTER if kind == "weapon_switch" else
                      GOLD if kind == "recharge" else CYAN)
             alpha = int(max(0, 1 - age / 0.7) * 240)
+            if kind == "hurt":
+                fade = max(0.0, 1.0 - age / 0.55)
+                h_alpha = int(245 * fade)
+                if h_alpha > 0:
+                    # 캐릭터 위치 강렬한 붉은 충격파 + X자 타격 섬광 + 파편 + 피해 수치 팝업
+                    circle(pos, 22 + age * 145, RED, h_alpha)
+                    circle(pos, 16 + age * 90, (255, 190, 140), int(h_alpha * 0.65), True)
+                    slash_len = 26 + age * 65
+                    for off in (-2, 0, 2):
+                        col = WHITE if off == 0 else RED
+                        line(pos + Vec(-slash_len, -slash_len + off), pos + Vec(slash_len, slash_len + off), col, h_alpha)
+                        line(pos + Vec(-slash_len, slash_len + off), pos + Vec(slash_len, -slash_len + off), col, h_alpha)
+                    for j in range(10):
+                        ang = j * math.tau / 10 + 0.25
+                        sp = pos + Vec(math.cos(ang), math.sin(ang)) * (14 + age * 125)
+                        circle(sp, max(2, int(5 * fade)), WHITE if j % 3 == 0 else RED if j % 2 else GOLD, h_alpha, True)
+                    dmg_val = getattr(combat.player, "last_damage", 0)
+                    if dmg_val > 0:
+                        self.text(f"-{dmg_val}", pos.x - 18, pos.y + 38 + age * 46, 23, RED if age > 0.12 else WHITE)
             if kind in ("parry_ready", "parry_success", "shield_break", "shield_hit", "backstab", "boar_stun", "rear_break"):
                 color = GOLD if kind in ("parry_success", "backstab", "boar_stun", "rear_break") else SOUL
                 circle(pos, 25 + age * 100, color, alpha)
@@ -808,9 +843,14 @@ class Renderer:
             if kind in ("hit", "kill"):
                 self.bank.draw_cell("combat_fx", 1, 0, pos, 68, 68, alpha / 255)
             if kind in ("boss_impact", "boss_breath", "boss_hit"):
-                size = (75 + age * 270) if kind != "boss_hit" else (70 + age * 110)
+                size = (75 + age * 270) if kind != "boss_hit" else (58 + age * 125)
                 circle(pos, size, GOLD if kind == "boss_hit" else RED, alpha)
-                circle(pos, size * 0.7, GOLD if kind == "boss_hit" else VIOLET, alpha // 2)
+                circle(pos, size * 0.7, WHITE if kind == "boss_hit" else VIOLET, alpha // 2)
+                if kind == "boss_hit":
+                    ray = 34 + age * 75
+                    for off in (-2, 0, 2):
+                        line(pos + Vec(-ray, -ray * 0.6 + off), pos + Vec(ray, ray * 0.6 + off), WHITE if off == 0 else GOLD, alpha)
+                        line(pos + Vec(-ray * 0.6, ray + off), pos + Vec(ray * 0.6, -ray + off), CYAN if off == 0 else GOLD, alpha)
                 self.bank.draw_cell("combat_fx", 1, 0, pos, 120, 120, alpha / 255)
             if kind in ("production", "beacon_hit", "frost", "weapon_switch"):
                 circle(pos, 30 + age * 70, color, alpha)
