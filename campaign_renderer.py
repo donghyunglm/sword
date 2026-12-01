@@ -117,7 +117,7 @@ class CampaignRenderer(Renderer):
         self.bank.draw_cell('door', 2 if game.gate_open else 0, 0, Vec(*game.stage['exit']), 76, 88)
 
     def _draw_flame_vents_floor(self, game):
-        """2-3 잿빛 안뜰 바닥 용암 균열 화구와 석주 연결 화맥."""
+        """2-3 잿빛 안뜰 바닥 현무암 용암 분화구와 제어 석주 연결 화맥."""
         vents = getattr(game.room, 'vent_states', ())
         if not vents:
             return
@@ -127,45 +127,28 @@ class CampaignRenderer(Renderer):
             state = vs['state']
             prog = vs['progress']
             ctrl = vs['control']
-            # 석주 ↔ 화구 바닥 화맥(은은한 암적색 균열선 + 작은 불씨 흐름)
+            # 석주 ↔ 화구 바닥 화맥(은은한 암적색 균열선)
             if ctrl is not None and ctrl.hp > 0:
-                pulse = 0.5 + 0.5 * math.sin(t * 5.5 + vs['index'] * 2.0)
-                c_alpha = 140 if state == 'active' else 95 if state == 'warn' else int(48 + 24 * pulse)
-                line(ctrl.pos + Vec(0, -12), pos, (175, 58, 24), c_alpha)
-                for k in range(2):
-                    frac = (t * (0.9 if state != 'idle' else 0.42) + k * 0.5) % 1.0
-                    orb = ctrl.pos + Vec(0, -12) + (pos - (ctrl.pos + Vec(0, -12))) * frac
-                    circle(orb, 2.5 if state == 'active' else 2.0, GOLD if state == 'active' else FIRE, min(200, c_alpha + 40), True)
-                circle(ctrl.pos + Vec(0, -14), 22 + 2 * pulse, (185, 92, 42), 115)
-            # 바닥 그을음 + 불규칙 용암 균열 (인공적인 원형 테두리 제거)
-            circle(pos, 38, (18, 12, 11), 95 if state != 'disabled' else 65, True)
-            circle(pos, 22, (12, 8, 8), 135 if state != 'disabled' else 85, True)
-            crack_angles = (0.18, 1.15, 2.08, 3.32, 4.45, 5.42)
+                pulse = 0.5 + 0.5 * math.sin(t * 4.2 + vs['index'] * 2.0)
+                c_alpha = 135 if state == 'active' else 90 if state == 'warn' else int(46 + 22 * pulse)
+                line(ctrl.pos + Vec(0, -12), pos, (170, 56, 22), c_alpha)
+                frac = (t * (0.65 if state != 'idle' else 0.32) + vs['index'] * 0.4) % 1.0
+                orb = ctrl.pos + Vec(0, -12) + (pos - (ctrl.pos + Vec(0, -12))) * frac
+                circle(orb, 2.5, GOLD if state == 'active' else FIRE, min(195, c_alpha + 40), True)
+                circle(ctrl.pos + Vec(0, -14), 22 + 2 * pulse, (175, 88, 38), 105)
+            # 현무암 용암 분화구 스프라이트(해제/대기/예고 공통 지면 베이스)
+            vent_draw = pos + Vec(0, 6)
             if state == 'disabled':
-                for idx_c, ang in enumerate(crack_angles):
-                    r_len = 24 + (idx_c % 3) * 6
-                    mid = pos + Vec(math.cos(ang + 0.14) * (r_len * 0.52), math.sin(ang + 0.14) * (r_len * 0.44))
-                    tip = pos + Vec(math.cos(ang) * r_len, math.sin(ang) * (r_len * 0.82))
-                    line(pos, mid, (64, 58, 56), 105)
-                    line(mid, tip, (50, 46, 46), 80)
+                self.bank.draw_cell('magma_vent_disabled', 0, 0, vent_draw, 146, 146, 0.94)
             else:
-                glow = 0.42 + 0.28 * math.sin(t * 4.8 + vs['index'])
+                self.bank.draw_cell('magma_vent_idle', 0, 0, vent_draw, 146, 146, 0.98)
+                # 점화 예고 시 균열 내부 압력이 서서히 붉게 차오름(튀지 않는 부드러운 글로우)
                 if state == 'warn':
-                    glow = 0.65 + 0.35 * prog
-                elif state == 'active':
-                    glow = 1.0
-                for idx_c, ang in enumerate(crack_angles):
-                    r_len = (26 + (idx_c % 3) * 7) * (0.85 + 0.25 * glow)
-                    mid = pos + Vec(math.cos(ang + 0.14) * (r_len * 0.52), math.sin(ang + 0.14) * (r_len * 0.44))
-                    tip = pos + Vec(math.cos(ang) * r_len, math.sin(ang) * (r_len * 0.82))
-                    line(pos, mid, GOLD if state != 'idle' else (210, 82, 28), int(205 * glow))
-                    line(mid, tip, (195, 62, 24), int(170 * glow))
-                ember_sz = 46 if state == 'idle' else (56 + 32 * prog if state == 'warn' else 112)
-                ember_a = 0.36 * glow if state == 'idle' else (0.52 + 0.32 * prog if state == 'warn' else 0.88)
-                self.bank.draw_cell('arrow_fire_impact', 0, 0, pos + Vec(0, 2), ember_sz, ember_sz * 0.78, ember_a)
+                    circle(pos + Vec(0, -2), 26 + 10 * prog, FIRE, int(45 + 55 * prog), True)
+                    circle(pos + Vec(0, -2), 14 + 6 * prog, GOLD, int(35 + 65 * prog), True)
 
     def _draw_flame_vents_fx(self, game):
-        """2-3 화염 화구 점화 텔레그래프·화염 기둥 VFX (텍스트 배지 없이 시각 연출 중심)."""
+        """2-3 현무암 분화구 점화 텔레그래프 및 중후한 단일 화염·연기 분출 연출."""
         vents = getattr(game.room, 'vent_states', ())
         if not vents:
             return
@@ -175,62 +158,34 @@ class CampaignRenderer(Renderer):
             pos = vs['pos']
             state = vs['state']
             prog = vs['progress']
+            vent_draw = pos + Vec(0, 6)
             if state == 'warn':
-                # 얇고 날카로운 수축 경고선 + 피어오르는 불씨와 열기 연기
-                circle(pos, 60, (215, 76, 32), 160)
-                circle(pos, max(14, 60 * (1.0 - prog)), GOLD, int(140 + 85 * prog))
-                for i in range(6):
-                    ang = i * math.tau / 6 + t * 2.2
-                    spark = pos + Vec(math.cos(ang) * (22 * (1.0 - 0.3 * prog)),
-                                      math.sin(ang) * 14 + ((t * 72 + i * 17) % 42))
-                    circle(spark, 2.5, GOLD if i % 2 else FIRE, 215, True)
+                # 얇고 단정한 수축 경고선(판정 범위 62px 안내)
+                circle(pos, 60, (215, 76, 32), 155)
+                circle(pos, max(16, 60 * (1.0 - prog)), GOLD, int(125 + 90 * prog))
             elif state == 'active':
-                # 암적색 열기 + 다층 픽셀아트 화염 기둥 + 상승 불티/검은 연기
-                fade = 1.0 if prog < 0.76 else max(0.18, 1.0 - (prog - 0.76) / 0.24)
-                flicker = 0.92 + 0.13 * math.sin(t * 26 + vs['index'])
-                circle(pos, 60, (195, 52, 22), int(125 * fade))
-                # 화염 상단으로 피어오르는 짙은 재·연기
-                for i in range(4):
-                    rise = (t * 1.1 + i * 0.25 + vs['index'] * 0.3) % 1.0
-                    sm = pos + Vec(math.sin(t * 5 + i * 2) * 18, 52 + rise * 64)
-                    circle(sm, 9 + rise * 9, (34, 28, 28), int(90 * (1.0 - rise) * fade), True)
-                self.bank.draw_cell('arrow_fire_impact', 0, 0, pos + Vec(0, 6),
-                                    164 * flicker, 146 * flicker, 0.92 * fade)
-                for ox, oy, sx, sy, phase_off in (
-                    (-24, 30, 78, 98, 0.0),
-                    (0, 48, 102, 134, 1.7),
-                    (24, 30, 78, 98, 3.1),
-                ):
-                    bob = math.sin(t * 24 + phase_off) * 6
-                    self.bank.draw_rotated_cell(
-                        'arrow_fire_launch', 0, 0,
-                        pos + Vec(ox, oy + bob),
-                        sx * flicker, sy * flicker,
-                        math.pi * 0.5, 0.92 * fade,
-                    )
-                for k in range(2):
-                    rise = (t * 2.1 + k * 0.5 + vs['index'] * 0.25) % 1.0
-                    fpos = pos + Vec(math.sin(t * 13 + k * 3) * 12, 12 + rise * 78)
-                    self.bank.draw_rotated_cell(
-                        'fire_projectile', 0, 0, fpos,
-                        46 * (1.0 - 0.3 * rise), 46 * (1.0 - 0.3 * rise),
-                        math.pi * 0.5, (1.0 - 0.55 * rise) * fade,
-                    )
-                for i in range(9):
-                    rise = (t * 1.85 + i * 0.19) % 1.0
-                    sway = math.sin(t * 9 + i * 1.7) * (16 + 22 * rise)
-                    spark = pos + Vec(sway, 8 + rise * 102)
-                    circle(spark, max(1.8, 4.2 - rise * 2.5), GOLD if i % 2 else FIRE, int(225 * (1.0 - rise) * fade), True)
-            elif state == 'idle':
+                # 부드럽게 솟아올랐다 가라앉는 중후한 단일 화염 분출(파바박 반복 스프라이트 제거)
+                if prog < 0.16:
+                    intensity = prog / 0.16
+                elif prog > 0.80:
+                    intensity = max(0.0, 1.0 - (prog - 0.80) / 0.20)
+                else:
+                    intensity = 1.0
+                breathe = 1.0 + 0.025 * math.sin(t * 7.5 + vs['index'])
+                sz = 146 * breathe
+                circle(pos, 60, (195, 56, 22), int(115 * intensity))
+                self.bank.draw_cell('magma_vent_active', 0, 0, vent_draw, sz, sz, min(1.0, intensity * 1.05))
+                # 천천히 흩날리는 잔불 불티 3개만 절제해서 배치
                 for i in range(3):
-                    rise = (t * 0.72 + i * 0.33 + vs['index'] * 0.2) % 1.0
-                    spark = pos + Vec(math.sin(t * 3.8 + i * 2) * 12, 4 + rise * 32)
-                    circle(spark, 2.0, GOLD if i % 2 else FIRE, int(155 * (1.0 - rise)), True)
-            else:
-                for i in range(2):
-                    rise = (t * 0.42 + i * 0.5) % 1.0
-                    smoke = pos + Vec(math.sin(t * 2 + i * 3) * 8, 6 + rise * 28)
-                    circle(smoke, 5 + rise * 4, (92, 94, 100), int(65 * (1.0 - rise)), True)
+                    rise = (t * 0.65 + i * 0.33 + vs['index'] * 0.25) % 1.0
+                    sway = math.sin(t * 3.2 + i * 2.1) * (12 + 10 * rise)
+                    spark = pos + Vec(sway, 16 + rise * 68)
+                    circle(spark, 2.0, GOLD if i % 2 else FIRE, int(185 * (1.0 - rise) * intensity), True)
+            elif state == 'disabled':
+                # 해제된 화구: 아주 옅은 식은 연기 한 줄기
+                rise = (t * 0.35 + vs['index'] * 0.5) % 1.0
+                smoke = pos + Vec(math.sin(t * 1.6 + vs['index']) * 6, 8 + rise * 26)
+                circle(smoke, 5 + rise * 4, (86, 88, 94), int(55 * (1.0 - rise)), True)
         for _, device, _ in game.room.controls:
             if device.hp > 0:
                 near = device.pos.distance(ppos) < 120

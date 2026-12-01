@@ -298,6 +298,24 @@
     "frame_height": 128,
     "frames": 4
   },
+  "magma_vent_idle": {
+    "file": "images/magma_vent_idle.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 1
+  },
+  "magma_vent_active": {
+    "file": "images/magma_vent_active.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 1
+  },
+  "magma_vent_disabled": {
+    "file": "images/magma_vent_disabled.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 1
+  },
   "forest": {
     "file": "images/forest.png",
     "draw_width": 1040,
