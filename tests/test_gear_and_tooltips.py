@@ -51,6 +51,27 @@ class GearAndTooltipTests(unittest.TestCase):
         g.pointer_pos = Vec(64, 608)
         self.assertEqual(r.hovered_token(g), g.quickslots[0])
 
+    def test_echo_shard_charges_burst_empowers_afterimage_and_skips_wheel_cycle(self):
+        g = CampaignGame('.cache/unused-echo-test.json')
+        g.new_game()
+        g.give({'echo_shard': 2}, 'echo-reward')
+        self.assertIn('item:echo_shard', g.quickslots)
+        slot = g.quickslots.index('item:echo_shard')
+        # Wheel cycling should not trigger consumables
+        g.cycle_item(1)
+        self.assertEqual(g.bag['echo_shard'], 2)
+        self.assertEqual(g.combat.burst_gauge, 0.0)
+        # Using echo_shard via quickslot charges Q gauge +50% and enables prism
+        self.assertTrue(g.select_item(slot))
+        self.assertEqual(g.bag['echo_shard'], 1)
+        self.assertEqual(g.combat.burst_gauge, 50.0)
+        self.assertTrue(g.combat.prism)
+        # Wearing magic_resist_amulet boosts shard charge by +25% (capped at 100)
+        g.give({'magic_resist_amulet': 1}, 'amulet-reward')
+        self.assertTrue(g.use_echo_shard())
+        self.assertEqual(g.bag['echo_shard'], 0)
+        self.assertEqual(g.combat.burst_gauge, 100.0)
+
 
 if __name__ == '__main__':
     unittest.main()

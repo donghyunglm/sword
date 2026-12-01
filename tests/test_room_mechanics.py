@@ -35,14 +35,18 @@ class RoomMechanicsTests(unittest.TestCase):
         self.assertTrue(g.room.ice_wall.opened)
         self.assertTrue(g.combat.arena.valid(g.room.ice_wall.pos, 14))
 
-    def test_gate_ammo_can_refill_only_to_six_before_gate_opens(self):
+    def test_fire_stone_casts_without_arrows_and_melts_frozen_gate(self):
         from geometry import Vec
-        g = self.game(7);g.bag['arrow_bundle']=g.combat.arrows=0
-        g.combat.player.pos=Vec(360,260)
-        self.assertTrue(g.interact())
-        self.assertEqual(g.combat.arrows,6)
-        g.frozen_gate.receive('fire');g.bag['arrow_bundle']=g.combat.arrows=0
-        self.assertFalse(g.room.interact(g))
+        g = self.game(7)
+        self.assertEqual(g.bag.get('arrow_bundle', 0), 0)
+        g.combat.player.pos = Vec(560, 260)
+        self.assertTrue(g.combat.dash(Vec(1, 0)))
+        for _ in range(10):
+            g.combat.update(0.05)
+        self.assertTrue(g.combat.element_skill.cast(g.combat, Vec(0, 1), g.frozen_gate.pos))
+        for _ in range(40):
+            g.combat.update(0.05)
+        self.assertTrue(g.frozen_gate.opened)
 
     def test_blizzard_shelter_and_coat_reduce_slow(self):
         from geometry import Vec
