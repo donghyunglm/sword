@@ -21,6 +21,7 @@ from cutscenes import CutscenePlayer
 
 HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 355), "보관함"),
                   ("map", Vec(560, 110), "출발"))
+BOSS_RUSH_STAGES = (2, 6, 10, 13, 14)
 
 
 class CampaignGame(LegacyGame):
@@ -57,6 +58,13 @@ class CampaignGame(LegacyGame):
         self.boss_rush = {"clears": 0, "best_time": None, "best_damage": None}
         self.replaying_region = None
         self.last_clear_rank = None
+        self.rush_active = False
+        self.rush_step = 0
+        self.rush_time = 0.0
+        self.rush_damage = 0
+        self.rush_bonus_hp = 0
+        self._rush_saved_state = None
+        self._rush_result = None
         self.tutorial_step = 0
         self._stage_kills = 0
         self._stage_parries = 0
@@ -82,7 +90,7 @@ class CampaignGame(LegacyGame):
                 "boss_rush": dict(self.boss_rush)}
 
     def persist(self, phase=None):
-        if self.training or self.trial:
+        if self.training or self.trial or self.rush_active:
             return
         try:
             data = self.snapshot(phase)
@@ -130,6 +138,13 @@ class CampaignGame(LegacyGame):
         self.boss_rush = {"clears": 0, "best_time": None, "best_damage": None}
         self.replaying_region = None
         self.last_clear_rank = None
+        self.rush_active = False
+        self.rush_step = 0
+        self.rush_time = 0.0
+        self.rush_damage = 0
+        self.rush_bonus_hp = 0
+        self._rush_saved_state = None
+        self._rush_result = None
         self.tutorial_step = 0
         self.training = self.trial = False
         self.bag = {"healing_potion": 2}
@@ -206,7 +221,7 @@ class CampaignGame(LegacyGame):
         self.index = self.next_stage = index
         data = self.stage
         total_wl = sum(self.weapon_levels.values())
-        max_hp = C.MAX_HP + total_wl * 10
+        max_hp = C.MAX_HP + total_wl * 10 + (self.rush_bonus_hp if self.rush_active else 0)
         start_hp = max_hp if hp is None else min(max_hp, hp)
         p = Player(pos=Vec(*data["start"]), hp=start_hp, max_hp=max_hp)
         p.weapon = weapon if weapon in self.available_weapons(index) else 1
@@ -239,7 +254,7 @@ class CampaignGame(LegacyGame):
                 self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), restored=True)
         self._boss = None
         boss = data.get("boss")
-        replaying_here = self.replaying_region == data["region"]
+        replaying_here = self.replaying_region == data["region"] or self.rush_active
         if boss and (replaying_here or (data['id'] + ':defeated' not in self.collected and data['id'] + ':boss' not in self.collected)):
             pos = Vec(*data.get("boss_pos", [560, 460]))
             if boss == "final_dragon":
@@ -267,7 +282,7 @@ class CampaignGame(LegacyGame):
     def _apply_gear(self):
         p = self.combat.player
         total_wl = sum(self.weapon_levels.values())
-        new_max = C.MAX_HP + total_wl * 10
+        new_max = C.MAX_HP + total_wl * 10 + (self.rush_bonus_hp if self.rush_active else 0)
         if new_max > p.max_hp and p.hp >= p.max_hp:
             p.hp = new_max
             p.display_hp = float(new_max)
@@ -287,6 +302,8 @@ class CampaignGame(LegacyGame):
         self.combat.burst_gain_mult = 1.25 if "magic_resist_amulet" in self.equipped else 1.0
 
     def available_weapons(self, index):
+        if self.rush_active:
+            return (1, 2, 3)
         return (1,) + ((2,) if "ice" in self.owned_elements else ()) + ((3,) if 13 in self.cleared else ())
 
     def select_weapon(self, number):
@@ -436,6 +453,9 @@ class CampaignGame(LegacyGame):
         self.persist()
 
     def enter_hub(self):
+        if self.rush_active:
+            self._end_boss_rush(victory=False)
+        self.replaying_region = None
         self.refund_forge_inputs()
         self.mode, self.paused, self.inventory_open, self.in_hub = "hub", False, False, True
         c = self.combat
@@ -805,9 +825,97 @@ class CampaignGame(LegacyGame):
         self.last_clear_rank = (self.stage["id"], rank, dust)
         return rank, dust, bonus_txt
 
+    def start_boss_rush(self):
+        self._rush_saved_state = {
+            "bag": dict(self.bag),
+            "owned_elements": list(self.owned_elements),
+            "quickslots": list(self.quickslots),
+            "index": self.index,
+            "next_stage": self.next_stage,
+        }
+        self.rush_active = True
+        self.rush_step = 0
+        self.rush_time = 0.0
+        self.rush_damage = 0
+        self.rush_bonus_hp = 0
+        self._rush_result = None
+        self.replaying_region = None
+        self.bag = dict(self.bag)
+        self.bag["healing_potion"] = max(3, self.bag.get("healing_potion", 0))
+        self.bag["echo_shard"] = max(2, self.bag.get("echo_shard", 0))
+        self.bag["fire_stone"] = 1
+        self.bag["ice_stone"] = 1
+        self.owned_elements = ["ice", "fire"]
+        for tok in ("weapon:1", "item:healing_potion", "item:echo_shard", "item:fire_stone", "item:ice_stone"):
+            self.auto_register_shortcut(tok)
+        self.load_stage(BOSS_RUSH_STAGES[0], hp=None, persist=False, weapon=self.combat.player.weapon)
+        self.tell("시련의 회랑 1/5 · 5대 보스 연속 격파에 도전하세요!", 5)
+        return True
+
+    def choose_rush_boon(self, choice):
+        if not self.rush_active or self.mode != "rush_rest" or choice not in (0, 1, 2):
+            return False
+        p = self.combat.player
+        carry_gauge = self.combat.burst_gauge
+        if choice == 0:
+            p.heal(55)
+            self.bag["healing_potion"] = self.bag.get("healing_potion", 0) + 1
+            msg = "체력 정비 · HP +55 & 회복약 +1"
+        elif choice == 1:
+            carry_gauge = 100.0
+            self.bag["echo_shard"] = self.bag.get("echo_shard", 0) + 1
+            msg = "잔영 충전 · Q 게이지 100% & 잔영 결정 +1"
+        else:
+            self.rush_bonus_hp += 25
+            p.max_hp += 25
+            p.heal(25)
+            msg = "강인한 육체 · 시련 최대 HP +25 & HP +25"
+        carry_hp = p.hp
+        self.rush_step += 1
+        self.load_stage(BOSS_RUSH_STAGES[self.rush_step], hp=carry_hp, persist=False, weapon=p.weapon)
+        self.combat.burst_gauge = carry_gauge
+        self.tell(f"시련의 회랑 {self.rush_step + 1}/5 · {msg}", 4)
+        return True
+
+    def _end_boss_rush(self, victory=False):
+        saved = self._rush_saved_state
+        self._rush_saved_state = None
+        self.rush_active = False
+        self.rush_bonus_hp = 0
+        if saved:
+            self.bag = dict(saved["bag"])
+            self.owned_elements = list(saved["owned_elements"])
+            self.quickslots = list(saved["quickslots"])
+            self.index = saved["index"]
+            self.next_stage = saved["next_stage"]
+        if victory:
+            self.boss_rush["clears"] = self.boss_rush.get("clears", 0) + 1
+            t = round(self.rush_time, 1)
+            bt = self.boss_rush.get("best_time")
+            if bt is None or t < bt:
+                self.boss_rush["best_time"] = t
+            bd = self.boss_rush.get("best_damage")
+            if bd is None or self.rush_damage < bd:
+                self.boss_rush["best_damage"] = self.rush_damage
+            self.bag["echo_dust"] = min(9999, self.bag.get("echo_dust", 0) + 60)
+            self.bag["echo_shard"] = min(9999, self.bag.get("echo_shard", 0) + 2)
+            self.auto_register_shortcut("item:echo_shard")
+            self._rush_result = {"time": t, "damage": self.rush_damage, "clears": self.boss_rush["clears"],
+                                 "best_time": self.boss_rush["best_time"], "best_damage": self.boss_rush["best_damage"]}
+            self.mode = "rush_victory"
+            self.persist("hub")
+
     def enter_gate(self):
         if self.mode != "play" or not self.gate_open or self.training or self.pickup:
             return False
+        if self.rush_active:
+            self.rush_time += self.combat.elapsed
+            self.rush_damage += self.combat.player.damage_taken
+            if self.rush_step + 1 >= len(BOSS_RUSH_STAGES):
+                self._end_boss_rush(victory=True)
+            else:
+                self.mode = "rush_rest"
+            return True
         rank, dust, bonus_txt = self._award_clear_rank()
         if self.replaying_region is not None:
             region = REGIONS[self.replaying_region]
@@ -847,6 +955,9 @@ class CampaignGame(LegacyGame):
     def retry(self):
         if self.training:
             return self.start_training()
+        if self.rush_active:
+            self._end_boss_rush(victory=False)
+            return self.start_boss_rush()
         if self.round_start:
             data = copy.deepcopy(self.round_start)
             self._restore_bag(data)
@@ -876,6 +987,8 @@ class CampaignGame(LegacyGame):
         return True
 
     def exit_to_title(self):
+        if self.rush_active:
+            self._end_boss_rush(victory=False)
         self.mode, self.paused, self.inventory_open = "title", False, False
         self.trial = self.training = False
         self.saved, self.notice = read(self.save_path)
@@ -966,7 +1079,9 @@ class CampaignGame(LegacyGame):
             self.corpses.append([self._boss, 0])
             c.devices = [d for d in c.devices if d.kind != "crystal"]
             reward_id = self.stage["id"] + ":boss"
-            if self.replaying_region == self.stage["region"]:
+            if self.rush_active:
+                self.tell(f"보스 {self.rush_step + 1}/5 격파! 출구로 이동해 다음 시련을 준비하세요.", 4)
+            elif self.replaying_region == self.stage["region"]:
                 self.bag["echo_dust"] = min(9999, self.bag.get("echo_dust", 0) + 15)
                 self.tell("보스 재격파! 잔영 파편 +15 획득 · 출구로 이동하세요.", 4)
             elif reward_id not in self.collected:

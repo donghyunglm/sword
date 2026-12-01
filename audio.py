@@ -197,7 +197,7 @@ class Audio:
             return
         if mode == "chapter":
             desired = "bgm_boss"
-        elif mode in ("title", "opening", "ending", "hub", "forge", "map", "select", "victory"):
+        elif mode in ("title", "opening", "ending", "hub", "forge", "map", "select", "victory", "rush_rest", "rush_victory"):
             desired = "bgm_hub"
         elif mode == "play":
             desired = "bgm_boss" if has_boss else "bgm_battle"

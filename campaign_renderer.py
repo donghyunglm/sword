@@ -5,7 +5,7 @@ import time
 import pico2d as p
 from renderer import Renderer, rect, circle, line, WHITE, INK, GOLD, CYAN, MUTED, FIRE, VIOLET
 from geometry import Vec
-from campaign import HUB_FACILITIES
+from campaign import HUB_FACILITIES, BOSS_RUSH_STAGES
 from campaign_data import REGIONS
 from items import RECIPES, ITEMS, GEAR, GEAR_SLOTS, UPGRADE_COSTS, WEAPON_UPGRADES, SEALS, name, describe
 from quickbar import slot_at, gear_slot_at, GEAR_SLOT_POSITIONS as GEAR_SLOT_POS, entry_position
@@ -272,6 +272,47 @@ class CampaignRenderer(Renderer):
                     self.text(label, 315, y, 20, MUTED)
                     self.text(value, 650, y, 23, CYAN if idx == 2 else WHITE)
                 self.center('Enter / Q  타이틀로', 205, 20, GOLD)
+            elif game.mode == 'rush_rest':
+                self.shade()
+                rect(155, 165, 810, 445, INK, 244)
+                rect(155, 165, 810, 445, GOLD, 225, filled=False)
+                self.center(f'시련의 회랑  {game.rush_step + 1} / {len(BOSS_RUSH_STAGES)} 격파!', 562, 32, GOLD)
+                nxt = game.stages[BOSS_RUSH_STAGES[game.rush_step + 1]]['title']
+                mins, secs = divmod(int(game.rush_time), 60)
+                self.center(f'누적 시간 {mins}분 {secs:02d}초 · 누적 피해 {game.rush_damage} · 다음 보스: {nxt}', 514, 18, CYAN)
+                boons = (
+                    ('1. 체력 정비', 'HP +55 회복', '회복약 +1 추가'),
+                    ('2. 잔영 충전', 'Q 잔영 게이지 100%', '잔영 결정 +1 추가'),
+                    ('3. 강인한 육체', '시련 최대 HP +25', 'HP +25 즉시 회복'),
+                )
+                for idx, (title, l1, l2) in enumerate(boons):
+                    bx = 195 + idx * 252
+                    rect(bx, 255, 228, 200, (18, 30, 42), 235)
+                    rect(bx, 255, 228, 200, CYAN, 220, filled=False)
+                    self.text(title, bx + 28, 412, 20, GOLD)
+                    self.text(l1, bx + 26, 355, 16, WHITE)
+                    self.text(l2, bx + 26, 322, 16, CYAN)
+                    self.text('클릭 또는 ' + str(idx + 1), bx + 54, 278, 16, GOLD)
+                self.center('1 / 2 / 3 또는 카드 클릭으로 선택 후 다음 보스전 시작', 202, 18, MUTED)
+            elif game.mode == 'rush_victory':
+                self.shade()
+                rect(225, 165, 670, 435, INK, 245)
+                rect(225, 165, 670, 435, GOLD, 230, filled=False)
+                self.center('시련의 회랑 제패! (5대 보스 연파)', 542, 32, GOLD)
+                res = game._rush_result or {}
+                mins, secs = divmod(int(res.get('time', 0)), 60)
+                bmins, bsecs = divmod(int(res.get('best_time', 0) or 0), 60)
+                rows = (
+                    ('이번 클리어 타임', f"{mins}분 {secs:02d}초"),
+                    ('이번 누적 피해', f"{res.get('damage', 0)} HP"),
+                    ('최고 클리어 타임', f"{bmins}분 {bsecs:02d}초"),
+                    ('보상 획득', '잔영 파편 +60 · 잔영 결정 +2'),
+                )
+                for idx, (label, val) in enumerate(rows):
+                    y = 466 - idx * 48
+                    self.text(label, 290, y, 20, MUTED)
+                    self.text(val, 585, y, 20, GOLD if idx == 3 else CYAN if idx == 2 else WHITE)
+                self.center('Enter / H 거점으로  ·  R 보스 러시 재도전', 210, 20, GOLD)
             elif game.mode == 'defeat':
                 self.shade()
                 rect(260, 250, 600, 260, INK, 240)
@@ -529,14 +570,26 @@ class CampaignRenderer(Renderer):
                 tag = f"S랭크 {s_count}/{total_rooms}" + (" · 재도전 가능" if cleared else "")
                 self.pill(tag, x, 266, 14, GOLD if s_count == total_rooms else CYAN,
                           GOLD if s_count == total_rooms else (80, 110, 125), INK, 200, 8, 3)
-        rect(80, 110, 960, 125, INK, 240)
+        rect(80, 110, 620, 125, INK, 240)
+        rect(80, 110, 620, 125, (85, 112, 128), 200, filled=False)
         reason = game.region_reason(game.map_region)
         is_replay = not reason and game.is_region_cleared(game.map_region)
-        prompt = reason or ('재도전 출발 · 잔영 파편 & S랭크 도전 (Enter / 클릭)' if is_replay else '출발 가능 · Enter / 아래 버튼 클릭')
-        self.center(prompt, 205, 23, GOLD)
-        self.center('재도전 출발' if is_replay else '출발하기', 155, 26, CYAN)
+        prompt = reason or ('재도전 출발 · 파편 & S랭크 도전 (Enter / 클릭)' if is_replay else '출발 가능 · Enter / 아래 버튼 클릭')
+        self.text(prompt, 112, 202, 20, GOLD)
+        self.text('재도전 출발' if is_replay else '출발하기', 325, 152, 26, CYAN)
+        # 오른쪽 하단: 보스 러시 [시련의 회랑] 진입 카드
+        rect(720, 110, 320, 125, (28, 18, 42), 240)
+        rect(720, 110, 320, 125, VIOLET, 225, filled=False)
+        self.text('B · 시련의 회랑 (보스 러시)', 744, 204, 18, GOLD)
+        br = game.boss_rush
+        if br.get('best_time') is not None:
+            bm, bs = divmod(int(br['best_time']), 60)
+            self.text(f"최고 {bm}분 {bs:02d}초 · 제패 {br.get('clears', 0)}회", 744, 170, 16, CYAN)
+        else:
+            self.text('5대 보스 연속 격파 도전!', 744, 170, 16, CYAN)
+        self.text('클릭 / B 키로 즉시 도전', 744, 136, 16, WHITE)
         rect(0, 46, 1120, 36, INK, 205)
-        self.center('1~4 지역 선택 · Esc 거점으로', 64, 18)
+        self.center('1~4 지역 선택 · B 보스 러시 · Esc 거점으로', 64, 18)
 
     def shortcut_image(self, token, x, y, size=40, skill_icon=False):
         if not token: return
@@ -779,6 +832,17 @@ class CampaignRenderer(Renderer):
             return True
         if game.mode == 'map':
             if 300 < pos.y < 520: game.map_region = max(0, min(3, round((pos.x - 180) / 250)))
-            elif 110 < pos.y < 235: game.launch_region()
+            elif 110 < pos.y < 235 and 720 <= pos.x <= 1040: game.start_boss_rush()
+            elif 110 < pos.y < 235 and 80 <= pos.x <= 700: game.launch_region()
+            return True
+        if game.mode == 'rush_rest':
+            for idx in range(3):
+                bx = 195 + idx * 252
+                if bx <= pos.x <= bx + 228 and 255 <= pos.y <= 455:
+                    game.choose_rush_boon(idx)
+                    return True
+            return True
+        if game.mode == 'rush_victory':
+            game.enter_hub()
             return True
         return False

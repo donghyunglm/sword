@@ -312,7 +312,20 @@ def main(argv=None):
                                 elif key == pico.SDLK_RETURN: game.craft()
                         elif game.mode == "map":
                             if pico.SDLK_1 <= key <= pico.SDLK_4: game.map_region = key - pico.SDLK_1
+                            elif key == pico.SDLK_b: game.start_boss_rush()
                             elif key == pico.SDLK_RETURN: game.launch_region()
+                        continue
+                    if game.mode == "rush_rest":
+                        if key in (pico.SDLK_1, pico.SDLK_2, pico.SDLK_3):
+                            game.choose_rush_boon(key - pico.SDLK_1)
+                        elif key == pico.SDLK_ESCAPE:
+                            game.enter_hub()
+                        continue
+                    if game.mode == "rush_victory":
+                        if key in (pico.SDLK_RETURN, pico.SDLK_h, pico.SDLK_ESCAPE):
+                            game.enter_hub()
+                        elif key == pico.SDLK_r:
+                            game.start_boss_rush()
                         continue
                     if game.mode == "title":
                         if key == pico.SDLK_RETURN:
