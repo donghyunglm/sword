@@ -12,7 +12,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parent
 EXTERNAL_DIR = ROOT / "assets" / "sounds"
-CACHE_DIR = ROOT / ".cache" / "sounds" / "v3"
+CACHE_DIR = ROOT / ".cache" / "sounds" / "v4"
 
 BGM_NAMES = (
     "bgm_hub",
@@ -150,12 +150,15 @@ def _synth_bgm(path, kind):
             bass=(50, 48, 46, 45),
             mel=((0, 1, 2, 3, 2, 1, 0, 2), (3, 2, 1, 0, 1, 2, 3, 1)),
         ),
-        # 2지역 불타는 요새: E Phrygian Dominant 강렬한 전쟁북 + 모루 금속음 + 화염 크래클
+        # 2지역 불타는 요새: 8마디 다크 공성전 (저음 첼로·호른 + 현악 리드 + 타이코 전쟁북 + 부드러운 화염 웅웅거림)
         "bgm_fortress": dict(
-            step=0.175, gain=3100, inst="brass", amb="fire", drum="war",
-            chords=((52, 56, 59, 64), (53, 57, 60, 65), (55, 59, 62, 67), (53, 56, 59, 64)),
-            bass=(40, 41, 43, 41),
-            mel=((0, 0, 1, 2, 3, 2, 1, 0), (0, 2, 3, 2, 1, 2, 1, 0)),
+            step=0.19, gain=3000, inst="siege", amb="fire", drum="taiko",
+            chords=(
+                (62, 65, 69, 74), (62, 65, 70, 74), (64, 67, 72, 76), (61, 64, 69, 73),
+                (65, 69, 74, 77), (67, 70, 74, 79), (65, 70, 74, 77), (64, 69, 73, 76),
+            ),
+            bass=(38, 34, 36, 33, 38, 31, 34, 33),
+            mel=((0, 2, -1, 3, 2, 1, 2, -1), (3, 2, 1, -1, 2, 1, 0, -1)),
         ),
         # 3지역 혹한의 땅: 투명한 얼음 크리스탈 벨 + 차가운 패드 + 눈보라 바람
         "bgm_frozen": dict(
@@ -210,13 +213,14 @@ def _synth_bgm(path, kind):
             gust = 0.55 + 0.45 * math.sin(math.tau * 0.42 * t)
             buf[n] += (lp * 0.22 + howl) * gust
         elif amb == "fire":
-            lp += 0.04 * (white - lp)
-            crackle = (white * 0.28) if rng.random() < 0.0035 else 0.0
-            buf[n] += lp * 0.12 + crackle
+            lp += 0.028 * (white - lp)
+            lp2 += 0.012 * (lp - lp2)
+            swell = 0.7 + 0.3 * math.sin(math.tau * 0.38 * t)
+            buf[n] += lp2 * 0.24 * swell
         elif amb == "hearth":
-            lp += 0.025 * (white - lp)
-            crackle = (white * 0.14) if rng.random() < 0.0018 else 0.0
-            buf[n] += lp * 0.07 + crackle
+            lp += 0.022 * (white - lp)
+            lp2 += 0.01 * (lp - lp2)
+            buf[n] += lp2 * 0.14
         elif amb == "storm":
             lp += 0.02 * (white - lp)
             lp2 += 0.008 * (lp - lp2)
@@ -248,9 +252,14 @@ def _synth_bgm(path, kind):
                     b_env = min(1.0, i / 80.0) * (0.65 if beat % 2 == 0 else 0.35)
                     val += _tri(math.tau * bass_hz * g_t) * 0.34 * b_env
                     val += 0.11 * (math.sin(math.tau * pad_hzs[0] * g_t) + math.sin(math.tau * pad_hzs[2] * g_t))
-                elif inst == "brass":
-                    b_env = min(1.0, i / 35.0) * ((1.0 - frac) ** 0.7)
-                    val += math.tanh(_saw_soft(math.tau * bass_hz * g_t) * 1.35) * 0.40 * b_env
+                elif inst == "siege":
+                    # 따뜻한 저음 첼로·호른 화음 + 묵직한 행진 베이스
+                    cello = (0.55 * math.sin(math.tau * pad_hzs[0] * g_t)
+                             + 0.30 * _tri(math.tau * pad_hzs[1] * g_t)
+                             + 0.22 * math.sin(math.tau * pad_hzs[2] * g_t)) * 0.24
+                    b_env = min(1.0, i / 50.0) * (0.9 if beat in (0, 3, 4, 6) else 0.42)
+                    bass_wave = 0.65 * math.sin(math.tau * bass_hz * g_t) + 0.35 * _tri(math.tau * bass_hz * 2 * g_t)
+                    val += cello + bass_wave * 0.42 * b_env
                 elif inst == "bell":
                     pad = (math.sin(math.tau * pad_hzs[0] * g_t)
                            + 0.7 * math.sin(math.tau * pad_hzs[1] * g_t)
@@ -275,9 +284,14 @@ def _synth_bgm(path, kind):
                         vib = 1.0 + 0.008 * math.sin(math.tau * 5.5 * g_t)
                         env = min(1.0, i / 280.0) * ((1.0 - frac) ** 0.75)
                         val += (math.sin(math.tau * mel_hz * vib * t) + 0.18 * math.sin(math.tau * mel_hz * 2 * t)) * 0.44 * env
-                    elif inst == "brass":
-                        env = min(1.0, i / 90.0) * ((1.0 - frac) ** 0.9)
-                        val += math.tanh(_saw_soft(math.tau * mel_hz * g_t) * 1.25) * 0.38 * env
+                    elif inst == "siege":
+                        # 맑고 강렬한 스틸 현악 플럭 리드 + 약한 비브라토
+                        env = min(1.0, i / 40.0) * math.exp(-t * 3.8)
+                        vib = 1.0 + 0.004 * math.sin(math.tau * 5.0 * g_t)
+                        lead_w = (0.58 * _tri(math.tau * mel_hz * vib * g_t)
+                                  + 0.28 * math.sin(math.tau * mel_hz * 2.0 * g_t)
+                                  + 0.14 * math.sin(math.tau * mel_hz * 3.0 * g_t) * math.exp(-t * 8.0))
+                        val += lead_w * 0.48 * env
                     elif inst == "bell":
                         env = min(1.0, i / 25.0) * math.exp(-t * 4.4)
                         val += _crystal_bell(t, mel_hz) * 0.50 * env
@@ -302,12 +316,14 @@ def _synth_bgm(path, kind):
                 elif drum == "timpani" and beat in (0, 4, 6):
                     if t < 0.16:
                         val += math.sin(math.tau * (98 - 32 * (t / 0.16)) * t) * math.exp(-t * 18) * 0.48
-                elif drum == "war":
-                    if beat in (0, 3, 4) and t < 0.11:
-                        val += math.sin(math.tau * (115 - 65 * (t / 0.11)) * t) * math.exp(-t * 28) * 0.52
-                    if beat in (2, 6) and t < 0.08:
-                        # 모루 금속음 + 스네어
-                        val += (math.sin(math.tau * 1480 * t) * 0.24 + rng.uniform(-1, 1) * 0.22) * math.exp(-t * 36)
+                elif drum == "taiko":
+                    # 묵직한 타이코 전쟁북 + 따뜻한 톰(날카로운 금속 핑 제거)
+                    if beat in (0, 3, 4) and t < 0.14:
+                        val += math.sin(math.tau * (104 - 58 * (t / 0.14)) * t) * math.exp(-t * 22) * 0.56
+                    if beat in (2, 6) and t < 0.10:
+                        val += math.sin(math.tau * (172 - 74 * (t / 0.10)) * t) * math.exp(-t * 30) * 0.36
+                    if bar % 4 == 3 and beat == 7 and t < 0.08:
+                        val += math.sin(math.tau * (195 - 75 * (t / 0.08)) * t) * math.exp(-t * 34) * 0.34
                 elif drum in ("boss", "dragon"):
                     kick_beats = (0, 2, 4, 6) if drum == "dragon" else (0, 3, 4)
                     if beat in kick_beats and t < 0.095:
