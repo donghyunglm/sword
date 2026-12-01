@@ -83,6 +83,14 @@ class RoomTransitionTests(unittest.TestCase):
         self.assertTrue(g33.combat.arena.valid(Vec(295, 255), 14))
         self.assertTrue(g33.combat.arena.valid(Vec(815, 460), 14))
         self.assertFalse(g33.combat.arena.valid(Vec(500, 500), 14))
+        # 2-2 무너진 병영은 서 있는 석벽을 대시로 관통할 수 없고 문틈 통로는 열려 있다
+        g22 = CampaignGame('.cache/unused-layout-test.json'); g22.start_trial(4)
+        g22.combat.player.pos = Vec(360, 380)
+        self.assertTrue(g22.combat.dash(Vec(0, 1)))
+        for _ in range(30):
+            g22.combat.update(1 / 120)
+        self.assertLess(g22.combat.player.pos.y, 414)
+        self.assertTrue(g22.combat.arena.valid(Vec(395, 285), 14))  # 하단 좌측 문틈 개방
 
 
 if __name__ == '__main__':
