@@ -82,6 +82,7 @@ class CampaignGame(LegacyGame):
     def _restore_bag(self, data):
         self.forge_inputs, self.forge_last_click = {}, None
         self.bag = dict(data["bag"])
+        self.bag.pop("arrow_bundle", None)
         self.equipped = set(data["equipped"])
         self.collected, self.opened = set(data["collected"]), set(data["opened"])
         self.cleared = list(data["cleared"])
@@ -171,7 +172,6 @@ class CampaignGame(LegacyGame):
         self.combat.movement_facing = True
         self.combat.element = previous_element if previous_element in self.owned_elements else None
         self.combat.magic_damage = 2
-        self.combat.arrows = self.bag.get("arrow_bundle", 0)
         self.room = RoomMechanics(self)
         self.hazard_period = 4.5
         if index == 5:
@@ -254,6 +254,8 @@ class CampaignGame(LegacyGame):
         key = token.split(':')[1]
         if key == 'healing_potion':
             return self.use_potion()
+        if key == 'echo_shard':
+            return self.use_echo_shard()
         return self.equip_element(key.removesuffix('_stone'))
 
     def equip_element(self, element):
@@ -276,7 +278,9 @@ class CampaignGame(LegacyGame):
         return 'item:' + self.combat.element + '_stone' if self.combat.element else 'weapon:' + str(self.combat.player.weapon)
 
     def cycle_item(self, step):
-        slots = [i for i, token in enumerate(self.quickslots) if self.can_use_shortcut(token) and token != 'item:healing_potion']
+        consumables = ('item:healing_potion', 'item:echo_shard')
+        slots = [i for i, token in enumerate(self.quickslots)
+                 if self.can_use_shortcut(token) and token not in consumables]
         if not slots:
             return False
         current = next((i for i in slots if self.quickslots[i] == self.active_shortcut()), None)
@@ -284,7 +288,7 @@ class CampaignGame(LegacyGame):
 
     def begin_drag(self, token, source=None):
         if not self.inventory_open or token not in ASSIGNABLE or not self.can_use_shortcut(token):
-            self.tell("검·원소석·회복약을 숫자 슬롯에 등록할 수 있습니다.")
+            self.tell("검·원소석·회복약·잔영 결정을 숫자 슬롯에 등록할 수 있습니다.")
             return False
         self.drag = {'token': token, 'source': source}
         return True
@@ -311,6 +315,20 @@ class CampaignGame(LegacyGame):
         self.bag['healing_potion'] -= 1
         self.combat.player.hp = min(C.MAX_HP, self.combat.player.hp + 2)
         self.tell("회복약 사용 · 체력 +2")
+        self.persist()
+        return True
+
+    def use_echo_shard(self):
+        if not self.bag.get('echo_shard'):
+            return False
+        if self.combat.burst_gauge >= 100 and self.combat.prism:
+            self.tell("잔영 게이지와 강화 잔영이 이미 최대입니다.")
+            return False
+        self.bag['echo_shard'] -= 1
+        self.combat.gain_burst(50)
+        self.combat.prism = True
+        self.combat.events.append(("recharge", self.combat.player.pos))
+        self.tell("잔영 결정 사용 · Q 게이지 충전 · 강화 잔영 발동!")
         self.persist()
         return True
 
@@ -355,6 +373,8 @@ class CampaignGame(LegacyGame):
             return self.toggle_gear(key)
         elif key == "healing_potion":
             return self.use_potion()
+        elif key == "echo_shard":
+            return self.use_echo_shard()
         self.persist()
 
     def enter_hub(self):
@@ -533,7 +553,6 @@ class CampaignGame(LegacyGame):
                 self.auto_register_shortcut('item:' + key)
         if auto_equipped:
             self._apply_gear()
-        self.combat.arrows = self.bag.get("arrow_bundle", 0)
         suffix = f" ({', '.join(auto_equipped)} 자동 착용)" if auto_equipped else ""
         self.tell("획득: " + " · ".join(f"{name(k)} {v}" for k, v in loot.items()) + suffix, 4)
         self.combat.events.append(("open", self.combat.player.pos))
@@ -625,8 +644,6 @@ class CampaignGame(LegacyGame):
             return False
         region = REGIONS[self.map_region]
         index = next(i for i in range(region["start"], region["end"] + 1) if i not in self.cleared)
-        if self.bag.get("fire_stone"):
-            self.bag["arrow_bundle"] = max(24, self.bag.get("arrow_bundle", 0))
         self.load_stage(index, weapon=self.combat.player.weapon)
         return True
 
@@ -662,8 +679,6 @@ class CampaignGame(LegacyGame):
         if self.round_start:
             data = copy.deepcopy(self.round_start)
             self._restore_bag(data)
-            if self.bag.get("fire_stone"):
-                self.bag["arrow_bundle"] = max(24, self.bag.get("arrow_bundle", 0))
             self.load_stage(data["stage"], weapon=data["weapon"])
 
     def return_hub(self):
@@ -677,7 +692,7 @@ class CampaignGame(LegacyGame):
         self.forge_job = self.forge_drop = None
         self.quickslots = list(LEGACY_SLOTS)
         self.trial, self.training = True, False
-        self.bag, self.equipped, self.collected, self.opened = {"healing_potion": 3, "arrow_bundle": 80}, set(), set(), set()
+        self.bag, self.equipped, self.collected, self.opened = {"healing_potion": 3, "echo_shard": 2}, set(), set(), set()
         self.cleared = list(range(index))
         self.owned_elements = []
         for element, threshold in (("fire", 7), ("ice", 11)):
@@ -767,7 +782,6 @@ class CampaignGame(LegacyGame):
                 self.tutorial_step = 2
             if c.max_hits >= 2:
                 self.tutorial_step = 3
-        self.bag["arrow_bundle"] = c.arrows
         for corpse in self.corpses:
             corpse[1] += dt
         self.corpses = [corpse for corpse in self.corpses if corpse[1] < 1.6]
