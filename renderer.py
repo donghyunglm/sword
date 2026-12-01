@@ -811,11 +811,36 @@ class Renderer:
         self.item_bar(game)
         rect(0, 654, C.WIDTH, 106, (9, 17, 27), 245)
         rect(0, 652, C.WIDTH, 2, (68, 98, 107))
-        self.text("HP", 32, 722, 16, MUTED)
-        for i in range(C.MAX_HP):
-            if not self.ui("heart_full" if i < player.hp else "heart_empty", 49 + i * 36, 688, 35, 35):
-                self.text("♥" if i < player.hp else "♡", 31 + i * 30, 679, 32,
-                          RED if i < player.hp else (73, 82, 91))
+        max_hp = max(1, int(getattr(player, "max_hp", C.MAX_HP)))
+        cur_hp = max(0, min(max_hp, int(player.hp)))
+        disp_hp = max(float(cur_hp), min(float(max_hp), float(getattr(player, "display_hp", cur_hp))))
+        hp_ratio = cur_hp / max_hp
+        disp_ratio = disp_hp / max_hp
+        critical = hp_ratio <= 0.30
+        bx, by, bw, bh = 28, 676, 206, 22
+        self.text("HP", bx + 2, 716, 16, RED if critical else MUTED)
+        hp_col = RED if critical else (GOLD if disp_hp > cur_hp + 0.5 else WHITE)
+        self.text(f"{cur_hp} / {max_hp}", bx + 112, 716, 18, hp_col)
+        # 바 배경 트랙
+        rect(bx, by, bw, bh, (15, 22, 32), 245)
+        inner_w = bw - 4
+        # 피격 시 천천히 줄어드는 흰색/금빛 잔여 데미지 바
+        if disp_ratio > hp_ratio:
+            rect(bx + 2, by + 2, max(1, int(inner_w * disp_ratio)), bh - 4, (252, 226, 162), 235)
+        # 현재 HP 채움 + 입체 하이라이트
+        if cur_hp > 0:
+            fill_w = max(2, int(inner_w * hp_ratio))
+            base_col = (232, 56, 68) if critical else (208, 48, 64)
+            rect(bx + 2, by + 2, fill_w, bh - 4, base_col, 250)
+            rect(bx + 2, by + bh - 7, fill_w, 4, (250, 134, 140), 215)
+            rect(bx + 2, by + 2, fill_w, 3, (132, 24, 36), 215)
+        # 25% / 50% / 75% 눈금선
+        for frac in (0.25, 0.5, 0.75):
+            tx = bx + 2 + int(inner_w * frac)
+            rect(tx, by + 3, 1, bh - 6, INK, 150)
+        pulse = int(175 + 75 * math.sin(self.visual_time * 9)) if critical else 220
+        border_col = RED if critical else (142, 168, 174)
+        rect(bx, by, bw, bh, border_col, pulse, filled=False)
         self.text("연습장" if game.training else game.stage['id'], 250, 715, 26, GOLD)
         self.text("TRAINING" if game.training else game.stage['title'], 325, 715, 23, WHITE)
         if game.trial:
