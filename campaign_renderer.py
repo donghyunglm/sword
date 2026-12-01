@@ -116,6 +116,130 @@ class CampaignRenderer(Renderer):
         self.image(game.stage['background'], 560, 366, 1040, 516)
         self.bank.draw_cell('door', 2 if game.gate_open else 0, 0, Vec(*game.stage['exit']), 76, 88)
 
+    def _draw_flame_vents_floor(self, game):
+        """2-3 잿빛 안뜰 바닥 용암 분출구와 제어 장치 연결 도관."""
+        vents = getattr(game.room, 'vent_states', ())
+        if not vents:
+            return
+        t = self.visual_time
+        for vs in vents:
+            pos = vs['pos']
+            state = vs['state']
+            prog = vs['progress']
+            ctrl = vs['control']
+            # 제어 장치 ↔ 화염 분출구 연결 도관 (해제 전만 점등 + 불꽃 에너지 구슬 이동)
+            if ctrl is not None and ctrl.hp > 0:
+                pulse = 0.5 + 0.5 * math.sin(t * 7 + vs['index'] * 2.0)
+                c_alpha = 205 if state == 'active' else 145 if state == 'warn' else int(75 + 45 * pulse)
+                line(ctrl.pos + Vec(0, -10), pos, FIRE if state != 'idle' else (185, 88, 36), c_alpha)
+                for k in range(3):
+                    frac = (t * (1.25 if state != 'idle' else 0.6) + k / 3.0) % 1.0
+                    orb = ctrl.pos + Vec(0, -10) + (pos - (ctrl.pos + Vec(0, -10))) * frac
+                    circle(orb, 5 if state == 'active' else 3.5, GOLD if k % 2 else FIRE, min(240, c_alpha + 40), True)
+                # 제어 장치 바닥 발광 링
+                circle(ctrl.pos + Vec(0, -14), 26 + 3 * pulse, FIRE, 150)
+                circle(ctrl.pos + Vec(0, -14), 20, GOLD, 55, True)
+            # 바닥 용암 화구(자연스러운 그을음 + 불규칙 용암 균열 + 잔불 픽셀 스프라이트)
+            circle(pos, 46, (22, 14, 12), 135 if state != 'disabled' else 95, True)
+            circle(pos, 32, (16, 10, 10), 175 if state != 'disabled' else 120, True)
+            crack_angles = (0.18, 1.15, 2.08, 3.32, 4.45, 5.42)
+            if state == 'disabled':
+                for idx_c, ang in enumerate(crack_angles):
+                    r_len = 28 + (idx_c % 3) * 6
+                    mid = pos + Vec(math.cos(ang + 0.14) * (r_len * 0.52), math.sin(ang + 0.14) * (r_len * 0.44))
+                    tip = pos + Vec(math.cos(ang) * r_len, math.sin(ang) * (r_len * 0.82))
+                    line(pos, mid, (72, 66, 64), 120)
+                    line(mid, tip, (58, 54, 54), 95)
+            else:
+                glow = 0.45 + 0.30 * math.sin(t * 5 + vs['index'])
+                if state == 'warn':
+                    glow = 0.65 + 0.35 * prog
+                elif state == 'active':
+                    glow = 1.0
+                for idx_c, ang in enumerate(crack_angles):
+                    r_len = (30 + (idx_c % 3) * 7) * (0.85 + 0.25 * glow)
+                    mid = pos + Vec(math.cos(ang + 0.14) * (r_len * 0.52), math.sin(ang + 0.14) * (r_len * 0.44))
+                    tip = pos + Vec(math.cos(ang) * r_len, math.sin(ang) * (r_len * 0.82))
+                    line(pos, mid, GOLD if state != 'idle' else FIRE, int(220 * glow))
+                    line(mid, tip, FIRE, int(195 * glow))
+                ember_sz = 54 if state == 'idle' else (64 + 34 * prog if state == 'warn' else 118)
+                ember_a = 0.48 * glow if state == 'idle' else (0.65 + 0.30 * prog if state == 'warn' else 0.92)
+                self.bank.draw_cell('arrow_fire_impact', 0, 0, pos + Vec(0, 2), ember_sz, ember_sz * 0.82, ember_a)
+
+    def _draw_flame_vents_fx(self, game):
+        """2-3 화염 분출구 점화 예고·화염 기둥 분출 스프라이트 VFX 및 제어 장치 배지."""
+        vents = getattr(game.room, 'vent_states', ())
+        if not vents:
+            return
+        t = self.visual_time
+        for vs in vents:
+            pos = vs['pos']
+            state = vs['state']
+            prog = vs['progress']
+            if state == 'warn':
+                # 수축하는 화염 점화 경고 링 + 솟아오르는 불씨
+                circle(pos, 62, FIRE, 215)
+                circle(pos, max(16, 62 * (1.0 - prog)), GOLD, 230)
+                circle(pos, 62 * (0.3 + 0.55 * prog), FIRE, int(55 + 65 * prog), True)
+                for i in range(6):
+                    ang = i * math.tau / 6 + t * 2.4
+                    spark = pos + Vec(math.cos(ang) * (24 * (1.0 - 0.35 * prog)),
+                                      math.sin(ang) * 16 + ((t * 75 + i * 17) % 44))
+                    circle(spark, 3.5, GOLD if i % 2 else FIRE, 225, True)
+                self.pill('화염 점화!', pos.x, pos.y + 74, 14, GOLD, FIRE, INK, 215, 10, 4)
+            elif state == 'active':
+                # 실제 픽셀아트 화염 분출: 바닥 폭발 + 3가닥 솟구치는 불기둥 + 회전 화구 + 상승 불티
+                fade = 1.0 if prog < 0.78 else max(0.2, 1.0 - (prog - 0.78) / 0.22)
+                flicker = 0.92 + 0.14 * math.sin(t * 28 + vs['index'])
+                circle(pos, 62, FIRE, int(75 * fade), True)
+                circle(pos, 62, GOLD, int(215 * fade))
+                self.bank.draw_cell('arrow_fire_impact', 0, 0, pos + Vec(0, 6),
+                                    168 * flicker, 152 * flicker, 0.94 * fade)
+                # 위로 솟아오르는 3가닥 화염 기둥
+                for ox, oy, sx, sy, phase_off in (
+                    (-26, 30, 82, 102, 0.0),
+                    (0, 48, 106, 138, 1.7),
+                    (26, 30, 82, 102, 3.1),
+                ):
+                    bob = math.sin(t * 24 + phase_off) * 7
+                    self.bank.draw_rotated_cell(
+                        'arrow_fire_launch', 0, 0,
+                        pos + Vec(ox, oy + bob),
+                        sx * flicker, sy * flicker,
+                        math.pi * 0.5, 0.94 * fade,
+                    )
+                # 화염 기둥 내부로 치솟는 불덩이 2개
+                for k in range(2):
+                    rise = (t * 2.2 + k * 0.5 + vs['index'] * 0.25) % 1.0
+                    fpos = pos + Vec(math.sin(t * 14 + k * 3) * 14, 14 + rise * 82)
+                    self.bank.draw_rotated_cell(
+                        'fire_projectile', 0, 0, fpos,
+                        50 * (1.0 - 0.3 * rise), 50 * (1.0 - 0.3 * rise),
+                        math.pi * 0.5, (1.0 - 0.55 * rise) * fade,
+                    )
+                # 사방으로 치솟는 뜨거운 불티
+                for i in range(10):
+                    rise = (t * 1.9 + i * 0.19) % 1.0
+                    sway = math.sin(t * 10 + i * 1.7) * (18 + 24 * rise)
+                    spark = pos + Vec(sway, 8 + rise * 104)
+                    circle(spark, max(2, 5.5 - rise * 3.5), GOLD if i % 2 else FIRE, int(235 * (1.0 - rise) * fade), True)
+                self.pill('화염 분출!', pos.x, pos.y + 84, 14, WHITE, FIRE, (58, 14, 10), 225, 10, 4)
+            elif state == 'idle':
+                # 휴지기에도 잔불과 작은 불씨가 피어올라 화구 위치를 인지 가능
+                for i in range(3):
+                    rise = (t * 0.75 + i * 0.33 + vs['index'] * 0.2) % 1.0
+                    spark = pos + Vec(math.sin(t * 4 + i * 2) * 14, 4 + rise * 34)
+                    circle(spark, 2.5, GOLD if i % 2 else FIRE, int(165 * (1.0 - rise)), True)
+            else:
+                # 해제된 화구: 옅은 연기 입자만 천천히 상승
+                for i in range(2):
+                    rise = (t * 0.45 + i * 0.5) % 1.0
+                    smoke = pos + Vec(math.sin(t * 2 + i * 3) * 8, 6 + rise * 28)
+                    circle(smoke, 5 + rise * 4, (110, 112, 118), int(70 * (1.0 - rise)), True)
+        for _, device, _ in game.room.controls:
+            if device.hp > 0:
+                self.pill('E · 화염 장치 해제', device.pos.x, device.pos.y + 48, 14, CYAN, CYAN, INK, 210, 10, 4)
+
     def hud(self, game):
         # 기존 하트·아이템 슬롯·쿨타임·패링·반격 HUD를 그대로 사용한다.
         super().hud(game)
@@ -220,13 +344,9 @@ class CampaignRenderer(Renderer):
                     self.text('E ' + name(key), pos.x - 35, pos.y + 33, 14, GOLD)
             if game.frozen_gate:
                 self.image('thawed_gate' if game.frozen_gate.opened else 'frozen_gate', game.frozen_gate.pos.x, game.frozen_gate.pos.y, 140, 100)
+            self._draw_flame_vents_floor(game)
             self.scene(game)
-            for vent, active in game.room.flames:
-                circle(vent, 65, (255, 105, 45) if active else GOLD, 90 if active else 160, active)
-                self.text('화염' if active else '점화 예고', vent.x - 30, vent.y + 72, 14, GOLD)
-            for _, device, _ in game.room.controls:
-                if device.hp > 0:
-                    self.text('E 장치 해제', device.pos.x - 42, device.pos.y + 45, 14, CYAN)
+            self._draw_flame_vents_fx(game)
             if game.room.ice_wall and not game.room.ice_wall.opened:
                 iw = game.room.ice_wall.pos
                 self.image('obstacle_ice_wall', iw.x, iw.y, 92, 185)
