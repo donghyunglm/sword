@@ -10,10 +10,10 @@ GROUPS = {
     4: (['wolf', 'wolf', 'sentinel', 'sentinel', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage', 'mage']),
     5: (['wolf', 'wolf', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
     7: (['wolf', 'wolf', 'wolf', 'wolf', 'sentinel'], ['wolf', 'wolf', 'wolf', 'sentinel']),
-    8: (['wolf', 'wolf', 'wolf', 'mage', 'sentinel'], ['wolf', 'wolf', 'mage', 'mage', 'sentinel']),
-    9: (['wolf', 'wolf', 'wolf', 'sentinel'], ['wolf', 'wolf', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
-    11: (['wolf', 'wolf', 'sentinel', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'sentinel', 'mage', 'mage']),
-    12: (['wolf', 'wolf', 'sentinel', 'mage'], ['sentinel', 'sentinel', 'mage', 'mage'], ['wolf', 'wolf', 'sentinel', 'mage']),
+    8: (['wolf', 'wolf', 'bulwark', 'mage', 'sentinel'], ['wolf', 'wolf', 'mage', 'bulwark', 'sentinel']),
+    9: (['wolf', 'wolf', 'bulwark', 'sentinel'], ['wolf', 'wolf', 'mage', 'mage'], ['wolf', 'bulwark', 'sentinel', 'mage']),
+    11: (['wolf', 'wolf', 'bulwark', 'sentinel', 'mage'], ['bulwark', 'sentinel', 'sentinel', 'mage', 'mage']),
+    12: (['wolf', 'bulwark', 'sentinel', 'mage'], ['bulwark', 'sentinel', 'mage', 'mage'], ['wolf', 'bulwark', 'sentinel', 'mage']),
 }
 
 FORMATION_POINTS = (

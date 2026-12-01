@@ -94,6 +94,21 @@ class Combat:
 
     def hit_enemy(self, enemy, element, origin, direct=False):
         if not isinstance(enemy, FinalDragon):
+            if enemy.kind == "bulwark":
+                offset = (origin - enemy.pos).normalized()
+                dot = offset.x * enemy.direction.x + offset.y * enemy.direction.y
+                guarding = enemy.state == "chase" and enemy.freeze_left <= 0
+                if guarding and dot > 0.22 and self.player.weapon != 3 and element not in ("fire", "ice"):
+                    enemy.flash = 0.12
+                    self.events.append(("shield_hit", enemy.pos))
+                    return False
+                if dot < -0.25 or self.player.weapon == 3:
+                    enemy.hp -= 2
+                    enemy.flash = 0.16
+                    if enemy.state == "chase":
+                        enemy.state, enemy.timer = "recover", 1.0
+                    self.events.append(("rear_break", enemy.pos))
+                    return True
             return enemy.receive_slash()
         old_shield = enemy.shield_hp
         offset = (origin - enemy.pos).normalized()

@@ -186,6 +186,7 @@ def main(argv=None):
     try:
         renderer = Renderer()
         audio = Audio(pico, not args.mute and not args.smoke_test)
+        renderer.audio = audio
         renderer.audio_enabled = audio.enabled
         for warning in renderer.bank.warnings:
             print("임시 그래픽 사용:", warning)
@@ -287,6 +288,12 @@ def main(argv=None):
                         renderer.debug = not renderer.debug
                     if key == pico.SDLK_m:
                         renderer.audio_enabled = audio.toggle()
+                    elif key in (pico.SDLK_MINUS, pico.SDLK_LEFTBRACKET):
+                        audio.adjust_volume(-0.1)
+                        renderer.audio_enabled = audio.enabled
+                    elif key in (pico.SDLK_EQUALS, pico.SDLK_RIGHTBRACKET):
+                        audio.adjust_volume(0.1)
+                        renderer.audio_enabled = audio.enabled
                     if game.mode in ("opening", "ending", "chapter"):
                         if key in (pico.SDLK_RETURN, pico.SDLK_SPACE):
                             game.advance_cutscene()

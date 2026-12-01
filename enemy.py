@@ -21,10 +21,11 @@ class Enemy:
 
     @classmethod
     def make(cls, uid, kind, pos):
-        if kind not in ("wolf", "boar", "mage", "sentinel"):
+        if kind not in ("wolf", "boar", "mage", "sentinel", "bulwark"):
             raise ValueError(f"알 수 없는 적: {kind}")
-        return cls(uid, kind, pos, hp=2 if kind in ("boar", "sentinel") else 1,
-                   radius=20 if kind in ("boar", "sentinel") else 16)
+        hp = 4 if kind == "bulwark" else 2 if kind in ("boar", "sentinel") else 1
+        radius = 22 if kind == "bulwark" else 20 if kind in ("boar", "sentinel") else 16
+        return cls(uid, kind, pos, hp=hp, radius=radius)
 
     def update(self, dt, player, arena, others=()):
         self.flash = max(0, self.flash - dt)
@@ -49,18 +50,22 @@ class Enemy:
         if self.state == "tell":
             self.timer -= dt
             if self.timer <= 0:
-                self.state, self.timer = "charge", 0.46
+                self.state, self.timer = "charge", (0.32 if self.kind == "bulwark" else 0.46)
             return
         if self.state == "charge":
-            self.pos, blocked = arena.move(self.pos, self.direction * (480 * slow * dt), self.radius, False)
+            charge_spd = 385 if self.kind == "bulwark" else 480
+            self.pos, blocked = arena.move(self.pos, self.direction * (charge_spd * slow * dt), self.radius, False)
             self.timer -= dt
             if self.timer <= 0 or blocked:
-                self.state, self.timer = "recover", 0.7
+                self.state, self.timer = "recover", (1.15 if self.kind == "bulwark" else 0.7)
             return
         if self.state == "recover":
             self.timer -= dt
             if self.timer <= 0:
-                self.state, self.attack_wait = "chase", 1.1
+                self.state, self.attack_wait = "chase", (1.35 if self.kind == "bulwark" else 1.1)
+            return
+        if self.kind == "bulwark" and delta.length() < 215 and self.attack_wait <= 0:
+            self.state, self.timer, self.direction = "tell", 0.78, delta.normalized()
             return
         if self.kind in ("boar", "sentinel") and delta.length() < 290 and self.attack_wait <= 0:
             self.state, self.timer, self.direction = "tell", 0.65, delta.normalized()
@@ -73,7 +78,7 @@ class Enemy:
             if e.uid != self.uid and 0.01 < d.length() < self.radius + e.radius + 4:
                 separation = separation + d.normalized() * 0.5
         desired = (desired + separation).normalized()
-        speed = (112 if self.kind == "wolf" else 83 if self.kind == "boar" else 94) * slow
+        speed = (112 if self.kind == "wolf" else 68 if self.kind == "bulwark" else 83 if self.kind == "boar" else 94) * slow
         proposed, _ = arena.move(self.pos, desired * (speed * dt), self.radius)
         if proposed.distance(self.pos) < speed * dt * 0.2 and delta.length() > 45:
             # 초기의 단순한 장애물에 대한 국소 우회. 고급 길 찾기는 사용하지 않는다.

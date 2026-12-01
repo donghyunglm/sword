@@ -31,6 +31,40 @@ class EncounterTests(unittest.TestCase):
             g.update(.7)
             self.assertEqual(g.wave_index, 2)
 
+    def test_bulwark_deflects_frontal_hit_and_breaks_from_behind(self):
+        from geometry import Vec
+        from enemy import Enemy
+        g = CampaignGame('.cache/unused-bulwark.json')
+        g.start_trial(8)
+        g.combat.enemies.clear()
+        b = Enemy.make(99, 'bulwark', Vec(560, 360))
+        b.direction = Vec(0, -1)
+        g.combat.enemies.append(b)
+        # 정면 공격은 방패에 막혀 피해 0 + shield_hit
+        self.assertFalse(g.combat.hit_enemy(b, None, Vec(560, 260)))
+        self.assertEqual(b.hp, 4)
+        self.assertTrue(any(ev == 'shield_hit' for ev, _ in g.combat.events))
+        # 배후 공격은 방패 파쇄 + 2피해 + 경직(recover)
+        g.combat.events.clear()
+        self.assertTrue(g.combat.hit_enemy(b, None, Vec(560, 460)))
+        self.assertEqual(b.hp, 2)
+        self.assertEqual(b.state, 'recover')
+        self.assertTrue(any(ev == 'rear_break' for ev, _ in g.combat.events))
+
+    def test_audio_volume_adjust_and_no_em_dash_in_cutscenes(self):
+        from audio import Audio
+        import cutscenes
+        a = Audio(None, enabled=False)
+        self.assertEqual(a.adjust_volume(-0.2), 0.55)
+        self.assertTrue(a.enabled)
+        self.assertEqual(a.adjust_volume(1.0), 1.0)
+        self.assertEqual(a.adjust_volume(-2.0), 0.0)
+        for group in (cutscenes.OPENING_SCENES, cutscenes.ENDING_SCENES, *cutscenes.CHAPTER_SCENES.values()):
+            for scene in group:
+                self.assertNotIn('\u2014', scene['title'])
+                for line in scene['lines']:
+                    self.assertNotIn('\u2014', line)
+
 
 if __name__ == '__main__':
     unittest.main()

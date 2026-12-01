@@ -353,6 +353,7 @@ class Audio:
     def __init__(self, pico, enabled=True):
         self.pico = pico
         self.enabled = enabled
+        self.volume = 0.75
         self.sounds = {}
         self.music = {}
         self.current_bgm = None
@@ -389,8 +390,32 @@ class Audio:
                 track = pico.load_music(str(path))
                 track.set_volume(28)
                 self.music[bgm] = track
+            self._apply_volume()
         except (OSError, ValueError):
             self.enabled = False
+
+    def _apply_volume(self):
+        v = max(0.0, min(1.0, self.volume))
+        sfx_v = int(round(46 * v))
+        chain_v = int(round(50 * v))
+        bgm_v = int(round(38 * v))
+        for key, snd in self.sounds.items():
+            try:
+                snd.set_volume(chain_v if key.startswith("chain_hit_") else sfx_v)
+            except Exception:
+                pass
+        for track in self.music.values():
+            try:
+                track.set_volume(bgm_v)
+            except Exception:
+                pass
+
+    def adjust_volume(self, delta):
+        self.volume = round(max(0.0, min(1.0, self.volume + delta)), 2)
+        if self.volume > 0 and not self.enabled:
+            self.enabled = True
+        self._apply_volume()
+        return self.volume
 
     def play(self, name):
         if not self.enabled:

@@ -1297,7 +1297,7 @@ class CampaignGame(LegacyGame):
             return
         occupied = [e.pos for e in c.enemies]
         for kind, x, y in self.stage['waves'][self.wave_index][1]:
-            pos = spawn_position(c.arena, Vec(x, y), c.player.pos, 20, occupied)
+            pos = spawn_position(c.arena, Vec(x, y), c.player.pos, 22 if kind == "bulwark" else 20, occupied)
             self.pending_wave.append((kind, pos)); occupied.append(pos)
         self.wave_wait = .55 if self.wave_index == 0 else .65
         self.tell(f"적 접근 {self.wave_index + 1}/{len(self.stage['waves'])} · 진입 지점을 확인하세요.", 1.2)
