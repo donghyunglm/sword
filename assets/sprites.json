@@ -1158,5 +1158,92 @@
         "fps": 12
       }
     }
+  },
+  "shelter_campfire": {
+    "file": "images/shelter_campfire.png",
+    "frame_width": 256,
+    "frame_height": 256,
+    "frames": 1
+  },
+  "forest_twisted": {
+    "file": "images/forest_twisted.png",
+    "frame_width": 1040,
+    "frame_height": 516,
+    "frames": 1,
+    "draw_width": 1040,
+    "draw_height": 516,
+    "offset_y": 0
+  },
+  "forest_boss_clearing": {
+    "file": "images/forest_boss_clearing.png",
+    "frame_width": 1040,
+    "frame_height": 516,
+    "frames": 1,
+    "draw_width": 1040,
+    "draw_height": 516,
+    "offset_y": 0
+  },
+  "castle_arcane_hall": {
+    "file": "images/castle_arcane_hall.png",
+    "frame_width": 1040,
+    "frame_height": 516,
+    "frames": 1,
+    "draw_width": 1040,
+    "draw_height": 516,
+    "offset_y": 0
+  },
+  "castle_gate_arena": {
+    "file": "images/castle_gate_arena.png",
+    "frame_width": 1040,
+    "frame_height": 516,
+    "frames": 1,
+    "draw_width": 1040,
+    "draw_height": 516,
+    "offset_y": 0
+  },
+  "bulwark": {
+    "file": "images/bulwark.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 78,
+    "draw_height": 78,
+    "offset_y": 10,
+    "animations": {
+      "chase": {"row": 0, "frames": 4, "fps": 7},
+      "tell": {"row": 4, "frames": 2, "fps": 5},
+      "charge": {"row": 8, "frames": 3, "fps": 12},
+      "recover": {"row": 12, "frames": 3, "fps": 6}
+    }
+  },
+  "bulwark_ice": {
+    "file": "images/bulwark_ice.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 78,
+    "draw_height": 78,
+    "offset_y": 10,
+    "animations": {
+      "chase": {"row": 0, "frames": 4, "fps": 7},
+      "tell": {"row": 4, "frames": 2, "fps": 5},
+      "charge": {"row": 8, "frames": 3, "fps": 12},
+      "recover": {"row": 12, "frames": 3, "fps": 6}
+    }
+  },
+  "bulwark_void": {
+    "file": "images/bulwark_void.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 4,
+    "draw_width": 78,
+    "draw_height": 78,
+    "offset_y": 10,
+    "animations": {
+      "chase": {"row": 0, "frames": 4, "fps": 7},
+      "tell": {"row": 4, "frames": 2, "fps": 5},
+      "charge": {"row": 8, "frames": 3, "fps": 12},
+      "recover": {"row": 12, "frames": 3, "fps": 6}
+    }
   }
 }

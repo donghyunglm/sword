@@ -114,7 +114,13 @@ class CampaignRenderer(Renderer):
     def floor(self, game):
         rect(0, 0, 1120, 760, INK)
         self.image(game.stage['background'], 560, 366, 1040, 516)
-        self.bank.draw_cell('door', 2 if game.gate_open else 0, 0, Vec(*game.stage['exit']), 76, 88)
+        ex = Vec(*game.stage['exit'])
+        if ex.x > 900:
+            # 우측 수평 출구(3-2·3-3) 석조 아치 프레임으로 눈밭에 떠 보이지 않게 보강
+            rect(int(ex.x - 46), int(ex.y - 46), 92, 92, (24, 34, 48), 215)
+            rect(int(ex.x - 46), int(ex.y - 46), 92, 92, (130, 165, 195) if game.gate_open else (86, 104, 128), 210, filled=False)
+            rect(int(ex.x - 42), int(ex.y - 42), 84, 84, (195, 224, 244), 95, filled=False)
+        self.bank.draw_cell('door', 2 if game.gate_open else 0, 0, ex, 76, 88)
 
     def _draw_flame_vents_floor(self, game):
         """2-3 잿빛 안뜰 바닥 현무암 용암 분화구와 제어 석주 연결 화맥."""
@@ -307,18 +313,43 @@ class CampaignRenderer(Renderer):
             if game.room.ice_wall and not game.room.ice_wall.opened:
                 iw = game.room.ice_wall.pos
                 self.image('obstacle_ice_wall', iw.x, iw.y, 92, 185)
-                self.text('불로 녹이기 / 아래로 우회', iw.x - 90, iw.y + 96, 14, GOLD)
+                self.pill('불로 녹이기 · 아래로 우회', iw.x, iw.y + 98, 14, GOLD, GOLD, (14, 22, 34), 220, 10, 4)
             for shelter in game.room.shelters:
-                circle(shelter, 75, CYAN, 80)
-                self.text('쉼터', shelter.x - 18, shelter.y + 45, 14, CYAN)
+                near_sh = shelter.distance(game.combat.player.pos) < 80
+                pulse = 0.5 + 0.5 * math.sin(self.visual_time * 5.2 + shelter.x)
+                # 따뜻한 온기 오라 + 눈 덮인 모닥불 쉼터 프롭
+                circle(shelter, 75, (255, 165, 86), 55 if near_sh else 34, True)
+                circle(shelter, 75, (255, 192, 118), 165 if near_sh else 110)
+                if not self.bank.draw_cell('shelter_campfire', 0, 0, shelter + Vec(0, 6), 88, 88, 0.98):
+                    circle(shelter, 24, FIRE, 180, True)
+                for k in range(3):
+                    rise = (self.visual_time * 0.65 + k * 0.33 + shelter.x * 0.01) % 1.0
+                    sp = shelter + Vec(math.sin(self.visual_time * 3.5 + k * 2) * 10, 10 + rise * 36)
+                    circle(sp, 2.0, GOLD if k % 2 else FIRE, int(190 * (1.0 - rise)), True)
+                self.pill('온기 쉼터 (한기 회복)' if near_sh else '모닥불 쉼터',
+                          shelter.x, shelter.y + 52, 14,
+                          GOLD if near_sh else (245, 226, 196),
+                          GOLD if near_sh else (180, 128, 82),
+                          (22, 18, 16), 215 if near_sh else 175, 9, 3)
             if game.room.blizzard:
-                self.text('눈보라 · 쉼터에서 이동 회복', 700, 555, 16, (170, 220, 245))
-                for i in range(24):
-                    snow = Vec(60 + (i * 47 + self.visual_time * 150) % 1000, 125 + (i * 83) % 490)
-                    circle(snow, 2, (200, 230, 255), 110, True)
+                self.pill('눈보라 진행 중 · 모닥불 쉼터에서 이동 회복', 855, 594, 14, (205, 240, 255), CYAN, (12, 22, 34), 220, 12, 4)
+                for i in range(30):
+                    sx = 60 + (i * 47 + self.visual_time * 210) % 1000
+                    sy = 120 + (i * 83 - self.visual_time * 65) % 490
+                    line(Vec(sx, sy), Vec(sx - 12, sy - 5), (215, 238, 255), 115)
             for kind, pos in getattr(game, 'pending_wave', []):
-                circle(pos, 28, GOLD, 180)
-                self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
+                # 웨이브 진입 예고: 단순 노란 원 대신 회전하는 암자색·금빛 소환진
+                t_w = self.visual_time
+                r_pulse = 26 + 4 * math.sin(t_w * 9)
+                circle(pos, r_pulse, (42, 18, 56), 115, True)
+                circle(pos, r_pulse, VIOLET, 210)
+                circle(pos, r_pulse * 0.62, GOLD, 200)
+                for i in range(4):
+                    ang = t_w * 3.2 + i * (math.pi * 0.5)
+                    p1 = pos + Vec(math.cos(ang) * r_pulse, math.sin(ang) * r_pulse)
+                    p2 = pos + Vec(math.cos(ang + math.pi * 0.5) * r_pulse, math.sin(ang + math.pi * 0.5) * r_pulse)
+                    line(p1, p2, GOLD if i % 2 else VIOLET, 165)
+                circle(pos, 6 + 2 * math.sin(t_w * 12), WHITE, 200, True)
             if self.hurt_flash > 0:
                 hf = min(1.0, self.hurt_flash / 0.34)
                 # 부드러운 2단계 붉은 피격 비네트(외곽 진하게 + 안쪽 옅게 페더링)
@@ -340,20 +371,21 @@ class CampaignRenderer(Renderer):
                 bg_c = (42, 12, 18) if urgent else (12, 20, 32)
                 bd_c = (248, 86, 92) if urgent else GOLD
                 pulse = int(20 * math.sin(self.visual_time * 8))
-                rect(210, 512, 700, 62, bg_c, int(232 * fade))
-                rect(210, 512, 700, 62, bd_c, min(255, max(0, int((235 + pulse) * fade))), filled=False)
-                rect(213, 515, 694, 56, bd_c, int(90 * fade), filled=False)
-                self.center(callout['title'], 554, 18, (255, 130, 120) if urgent else GOLD)
-                self.center(callout['line'], 528, 16, WHITE)
+                # 보스 본체를 가리지 않도록 하단 스토리창 위치(y=116..180)에 배치
+                rect(180, 116, 760, 64, bg_c, int(236 * fade))
+                rect(180, 116, 760, 64, bd_c, min(255, max(0, int((235 + pulse) * fade))), filled=False)
+                rect(183, 119, 754, 58, bd_c, int(90 * fade), filled=False)
+                self.center(callout['title'], 160, 18, (255, 130, 120) if urgent else GOLD)
+                self.center(callout['line'], 133, 16, WHITE)
             if game.mode == 'play' and game.index == 0 and getattr(game, 'tutorial_step', 3) < 3 and game.toast_left <= 0:
                 hints = (
                     '1/3  적 가까이에서 Space로 대시해 잔상 경로를 남기세요',
                     '2/3  적이 경로에 걸릴 때 좌클릭으로 잔상을 발동하세요',
                     '3/3  2마리 이상을 한 경로에 모아 베면 즉시 재대시됩니다!',
                 )
-                rect(345, 595, 540, 34, INK, 215)
-                rect(345, 595, 540, 34, CYAN, 190, filled=False)
-                self.text(hints[game.tutorial_step], 362, 612, 16, GOLD)
+                rect(250, 580, 620, 34, INK, 222)
+                rect(250, 580, 620, 34, CYAN, 195, filled=False)
+                self.center(hints[game.tutorial_step], 597, 16, GOLD)
             if game.mode == 'victory':
                 self.shade()
                 rect(240, 165, 640, 420, INK, 242)
@@ -424,8 +456,7 @@ class CampaignRenderer(Renderer):
                 self.center('H  거점으로 귀환 (정비 후 재출발)', 335, 20, CYAN)
                 self.center('Q  타이틀로', 295, 18, MUTED)
             elif game.paused and not game.inventory_open:
-                self.shade()
-                self.center('일시 정지 · Enter 계속 · R 재도전 · H 거점 · Q 타이틀', 380, 23)
+                self.pause_menu(game)
         if game.inventory_open:
             self.inventory(game)
         if not game.drag:
@@ -791,6 +822,84 @@ class CampaignRenderer(Renderer):
             self.text(text, bx + 14, cursor_y, size, color)
             cursor_y -= 24
 
+    def pause_menu(self, game):
+        """다크 판타지 일시 정지 카드: 행동 버튼 · 오디오(음소거/볼륨) · 장비/강화 요약 · 조작법."""
+        self.shade()
+        rect(145, 138, 830, 476, (10, 16, 24), 246)
+        rect(145, 138, 830, 476, GOLD, 225, filled=False)
+        rect(149, 142, 822, 468, (110, 96, 72), 95, filled=False)
+        self.center('일시 정지', 576, 32, GOLD)
+        st = game.stage
+        self.center(f"{st['id']}  {st['title']}", 540, 18, CYAN)
+        # 왼쪽 패널: 행동 버튼 4종 + 오디오 설정
+        rect(172, 168, 360, 344, (16, 24, 34), 230)
+        rect(172, 168, 360, 344, (78, 96, 114), 170, filled=False)
+        actions = (
+            ('Enter  계속하기', GOLD, (28, 38, 52)),
+            ('R  현재 방 재도전', WHITE, (20, 30, 42)),
+            ('H  거점으로 귀환', CYAN, (20, 30, 42)),
+            ('Q  타이틀로 돌아가기', MUTED, (18, 26, 36)),
+        )
+        for idx, (label, col, bg) in enumerate(actions):
+            by = 452 - idx * 50
+            rect(194, by, 316, 40, bg, 235)
+            rect(194, by, 316, 40, col if idx == 0 else (86, 102, 118), 205, filled=False)
+            self.text(label, 214, by + 20, 18, col)
+        # 오디오 설정 영역
+        audio = getattr(self, 'audio', None)
+        enabled = audio.enabled if audio else self.audio_enabled
+        vol = audio.volume if audio else 0.75
+        self.text(f"오디오 설정  ({int(round((vol if enabled else 0.0) * 100))}%)", 196, 274, 16, GOLD)
+        rect(194, 224, 316, 34, (22, 34, 46) if enabled else (38, 18, 22), 235)
+        rect(194, 224, 316, 34, CYAN if enabled else (220, 86, 86), 200, filled=False)
+        self.text(f"M · 사운드  {'켜짐' if enabled else '음소거'}", 214, 241, 16, WHITE if enabled else (255, 140, 140))
+        # 볼륨 슬라이더 + [-]/[+] 버튼
+        rect(194, 180, 44, 34, (24, 34, 46), 235)
+        rect(194, 180, 44, 34, GOLD, 180, filled=False)
+        self.text('-', 211, 197, 20, GOLD)
+        rect(246, 188, 212, 18, (14, 22, 30), 235)
+        fill_w = int(208 * (vol if enabled else 0.0))
+        if fill_w > 0:
+            rect(248, 190, fill_w, 14, CYAN if enabled else MUTED, 225)
+        rect(246, 188, 212, 18, (96, 114, 130), 190, filled=False)
+        rect(466, 180, 44, 34, (24, 34, 46), 235)
+        rect(466, 180, 44, 34, GOLD, 180, filled=False)
+        self.text('+', 482, 197, 20, GOLD)
+        # 오른쪽 상단: 현재 장비 · 강화 · 각인 요약
+        rect(552, 356, 396, 156, (16, 24, 34), 230)
+        rect(552, 356, 396, 156, (78, 96, 114), 170, filled=False)
+        self.text('현재 장비 · 강화 상태', 572, 488, 18, GOLD)
+        wl = getattr(game, 'weapon_levels', {})
+        up_str = f"기본 +{wl.get('1', 0)} · 냉기 +{wl.get('2', 0)} · 파쇄 +{wl.get('3', 0)}"
+        eq_names = [name(g) for g in GEAR if g in getattr(game, 'equipped', ())]
+        seal_name = next((t for k, t, _, _ in SEALS if k == getattr(game, 'active_seal', None)), '없음')
+        summary_rows = (
+            ('검 강화', up_str, CYAN),
+            ('장착 장비', ', '.join(eq_names) if eq_names else '미착용', GOLD if eq_names else MUTED),
+            ('잔영 각인', seal_name, CYAN if seal_name != '없음' else MUTED),
+            ('잔영 파편', f"{game.bag.get('echo_dust', 0)}개", WHITE),
+        )
+        for idx, (k, v, c) in enumerate(summary_rows):
+            ry = 454 - idx * 27
+            self.text(k, 572, ry, 14, MUTED)
+            self.text(v, 658, ry, 14, c)
+        # 오른쪽 하단: 조작법 요약
+        rect(552, 168, 396, 174, (16, 24, 34), 230)
+        rect(552, 168, 396, 174, (78, 96, 114), 170, filled=False)
+        self.text('조작법 안내', 572, 318, 18, GOLD)
+        controls = (
+            ('WASD / 방향키', '이동'),
+            ('Space', '대시 & 잔상 경로 생성'),
+            ('좌클릭 / F', '검격 · 잔상 발동 · 원소 시전'),
+            ('우클릭', '보스 돌진 패링 (0.25초)'),
+            ('Q / E / I', '잔영 일섬 · 상호작용 · 인벤토리'),
+            ('1~5 / 휠 / - +', '퀵슬롯 전환 · 볼륨 조절'),
+        )
+        for idx, (k, desc) in enumerate(controls):
+            cy = 290 - idx * 22
+            self.text(k, 572, cy, 14, CYAN)
+            self.text(desc, 698, cy, 14, WHITE)
+
     def inventory(self, game):
         self.shade()
         rect(70, 106, 980, 456, INK, 245)
@@ -899,6 +1008,40 @@ class CampaignRenderer(Renderer):
                     return True
             return True
         if button != 1: return False
+        if game.mode == 'play' and game.paused and not game.inventory_open:
+            # 일시정지 메뉴 버튼 클릭 처리
+            if 194 <= pos.x <= 510:
+                if 452 <= pos.y <= 492:
+                    game.paused = False
+                    return True
+                if 402 <= pos.y <= 442:
+                    game.restart_round()
+                    return True
+                if 352 <= pos.y <= 392:
+                    game.enter_hub()
+                    return True
+                if 302 <= pos.y <= 342:
+                    game.exit_to_title()
+                    return True
+                if 224 <= pos.y <= 258:
+                    audio = getattr(self, 'audio', None)
+                    if audio:
+                        self.audio_enabled = audio.toggle()
+                    return True
+                if 180 <= pos.y <= 214:
+                    audio = getattr(self, 'audio', None)
+                    if audio:
+                        if pos.x <= 238:
+                            audio.adjust_volume(-0.1)
+                        elif pos.x >= 466:
+                            audio.adjust_volume(0.1)
+                        elif 246 <= pos.x <= 458:
+                            audio.volume = round(max(0.0, min(1.0, (pos.x - 246) / 212.0)), 2)
+                            audio.enabled = audio.volume > 0
+                            audio._apply_volume()
+                        self.audio_enabled = audio.enabled
+                    return True
+            return True
         if game.mode == 'hub':
             for key, point, _ in HUB_FACILITIES:
                 if pos.distance(point) < 95: game.open_facility(key)

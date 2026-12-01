@@ -751,6 +751,20 @@ class Renderer:
                 circle(actor.pos + Vec(0, -10), radius, aura, 98)
             if not is_player and actor.kind in ("boar", "sentinel") and actor.hp == 1:
                 rect(actor.pos.x - 11, actor.pos.y + 37, 22, 3, RED)
+            if not is_player and actor.kind == "bulwark":
+                # 정면 방패 가드 아크(배후 잔상 돌파 유도) + 소형 체력바
+                if actor.state == "chase" and getattr(actor, "freeze_left", 0) <= 0:
+                    fdir = actor.direction.normalized() if actor.direction.length() else Vec(0, -1)
+                    base_a = math.atan2(fdir.y, fdir.x)
+                    sh_col = FROST if theme_suffix == "ice" else VIOLET if theme_suffix == "void" else GOLD
+                    pts = [actor.pos + Vec(math.cos(base_a + off) * (actor.radius + 7),
+                                           math.sin(base_a + off) * (actor.radius + 7))
+                           for off in (-0.85, -0.42, 0.0, 0.42, 0.85)]
+                    for p1, p2 in zip(pts, pts[1:]):
+                        line(p1, p2, sh_col, 235)
+                if actor.hp < 4:
+                    rect(actor.pos.x - 16, actor.pos.y + 38, 32, 4, INK, 220)
+                    rect(actor.pos.x - 15, actor.pos.y + 39, int(30 * max(0, actor.hp) / 4), 2, RED)
             if not is_player and getattr(actor, "freeze_left", 0) > 0:
                 circle(actor.pos, actor.radius + 10, FROST, 65, True)
                 circle(actor.pos, actor.radius + 13, FROST, 205)
@@ -1066,19 +1080,21 @@ class Renderer:
         self.text("휠 교체 / Esc 메뉴", 920, 24, 14, MUTED)
         if parry_relevant:
             if c.counter_left > 0:
-                self.text(f"반격 {c.counter_left:.1f}초 · 연속 {c.counter_charges}회 · 배후 일격", 350, 83, 18, GOLD)
+                self.center(f"반격 {c.counter_left:.1f}초 · 연속 {c.counter_charges}회 · 배후 일격", 93, 16, GOLD)
             else:
-                self.text("우클릭 패링 " + (f"{c.parry_cooldown:.1f}초" if c.parry_cooldown else "준비 · 판정 0.25초"), 400, 83, 18, SOUL)
+                self.center("우클릭 패링 " + (f"{c.parry_cooldown:.1f}초" if c.parry_cooldown else "준비 · 판정 0.25초"), 93, 16, SOUL)
             if c.parry_left > 0:
                 circle(player.pos, 35, GOLD, 200)
-        if game.toast_left > 0:
-            self.ui("notice_panel", 560, 140, 850, 68)
-            self.center(game.toast, 132, 18, GOLD)
-        elif game.banner_left > 0:
-            self.ui("notice_panel", 560, 140, 1010, 68)
-            self.center(game.stage["tip"].replace("J", "F"), 132, 16, MUTED)
+        callout_active = bool(getattr(game, "boss_callout", None) and game.boss_callout.get("left", 0) > 0)
+        if not callout_active:
+            if game.toast_left > 0:
+                self.ui("notice_panel", 560, 140, 850, 68)
+                self.center(game.toast, 132, 18, GOLD)
+            elif game.banner_left > 0:
+                self.ui("notice_panel", 560, 140, 1010, 68)
+                self.center(game.stage["tip"].replace("J", "F"), 132, 16, MUTED)
         if game.notice:
-            self.text(game.notice, 55, 82, 14, RED)
+            self.text(game.notice, 55, 93, 14, RED)
 
     def shade(self):
         rect(0, 78, C.WIDTH, 582, INK, 240)
