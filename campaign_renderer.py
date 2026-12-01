@@ -33,61 +33,57 @@ class CampaignRenderer(Renderer):
                         self.cutscene_images[key] = p.load_image(str(candidate))
                         break
 
-    def draw_gear_back(self, game, pos, scale=1.0):
+    def hero_sprite_key(self, game):
         equipped = getattr(game, 'equipped', ())
-        if 'fur_leather_coat' in equipped:
-            s = scale
-            # 캐릭터 등 뒤로 자연스럽게 드리워지는 모피 가죽 망토 + 서리 보호 링
-            circle(pos + Vec(0, -14 * s), 20 * s, (165, 220, 245), 95)
-            rect(pos.x - 14 * s, pos.y - 20 * s, 28 * s, 18 * s, (108, 68, 42), 235)
-            rect(pos.x - 14 * s, pos.y - 20 * s, 28 * s, 18 * s, (72, 44, 28), 210, filled=False)
-            circle(pos + Vec(-11 * s, -4 * s), 6 * s, (232, 220, 198), 240, True)
-            circle(pos + Vec(11 * s, -4 * s), 6 * s, (232, 220, 198), 240, True)
+        coat = 'fur_leather_coat' in equipped
+        gloves = 'heatproof_gloves' in equipped
+        if coat and gloves:
+            return 'player_coat_gloves'
+        if coat:
+            return 'player_coat'
+        if gloves:
+            return 'player_gloves'
+        return 'player'
 
-    def draw_gear_front(self, game, pos, direction, scale=1.0):
-        equipped = getattr(game, 'equipped', ())
+    def draw_amulet_orbit(self, game, pos, scale=1.0):
+        if 'magic_resist_amulet' not in getattr(game, 'equipped', ()):
+            return
         t = self.visual_time
         s = scale
-        if 'fur_leather_coat' in equipped:
-            # 얼굴을 가리지 않고 양 어깨 끝에만 살짝 걸리는 모피 숄 포인트
-            circle(pos + Vec(-11 * s, -5 * s), 4.5 * s, (238, 228, 208), 220, True)
-            circle(pos + Vec(11 * s, -5 * s), 4.5 * s, (238, 228, 208), 220, True)
-        if 'heatproof_gloves' in equipped:
-            # 내열 장갑: 손/검 쪽에서 피어오르는 불꽃 건틀릿 스파크
-            hand_dir = direction.normalized() if direction and direction.length() else Vec(1, 0)
-            hand = pos + Vec(hand_dir.x * 13 * s, hand_dir.y * 5 * s - 8 * s)
-            circle(hand, 6 * s, FIRE, 155, True)
-            circle(hand, 3.2 * s, GOLD, 225, True)
-            for i in range(3):
-                ang = t * 5.0 + i * 2.1
-                sp = hand + Vec(math.cos(ang) * 8 * s, math.sin(ang) * 6 * s + 3 * s)
-                circle(sp, max(1.5, 2.0 * s), GOLD if i % 2 else FIRE, 210, True)
-        if 'magic_resist_amulet' in equipped:
-            # 마법 저항 부적: 캐릭터 주위를 공전하는 보라-청록 룬 부적 오라
-            ang = t * 2.6
-            orb = pos + Vec(math.cos(ang) * 26 * s, math.sin(ang) * 10 * s + 2 * s)
-            tail = pos + Vec(math.cos(ang - 0.35) * 26 * s, math.sin(ang - 0.35) * 10 * s + 2 * s)
-            line(tail, orb, CYAN, 175)
-            circle(orb, 6 * s, VIOLET, 195, True)
-            circle(orb, 3 * s, WHITE, 235, True)
-            circle(orb, 8.5 * s, CYAN, 150)
+        ang = t * 2.4
+        orb = pos + Vec(math.cos(ang) * 28 * s, math.sin(ang) * 10 * s + 6 * s)
+        circle(orb, 10 * s, VIOLET, 80, True)
+        self.image('magic_resist_amulet', orb.x, orb.y, 18 * s, 18 * s)
 
     def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
         game = getattr(self, '_active_game', None)
         is_hero = bool(game and kind == 'player' and not ghost and pos == game.combat.player.pos)
-        if is_hero:
-            self.draw_gear_back(game, pos)
         if is_hero and game.pickup:
             if self.bank.draw('hero_pickup', pos, game.pickup['age'], direction):
-                self.draw_gear_front(game, pos, direction)
+                self.draw_amulet_orbit(game, pos)
                 return
         if is_hero and game.forge_job:
             if self.bank.draw('hero_forge', pos, 5 - game.forge_job['remaining']):
-                self.draw_gear_front(game, pos, direction)
+                self.draw_amulet_orbit(game, pos)
+                return
+        if game and kind == 'player':
+            sprite_key = self.hero_sprite_key(game)
+            if not ghost:
+                circle(pos + Vec(0, -9), 19, INK, 110, True)
+            elif getattr(self, "soul_ghosts", False):
+                alpha = min(235, max(170, alpha + 70))
+                for offset in (Vec(-2, 0), Vec(2, 0), Vec(0, 2)):
+                    self.bank.draw(sprite_key, pos + offset, self.visual_time, direction, state,
+                                   alpha=0.45, glow=True)
+            if self.bank.draw(sprite_key, pos,
+                              self.visual_time if animation_time is None else animation_time,
+                              direction, state, alpha / 255, 1):
+                if is_hero:
+                    self.draw_amulet_orbit(game, pos)
                 return
         result = super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time)
         if is_hero:
-            self.draw_gear_front(game, pos, direction)
+            self.draw_amulet_orbit(game, pos)
         return result
 
     def image(self, key, x, y, w, h):
@@ -544,9 +540,8 @@ class CampaignRenderer(Renderer):
         rect(144, 384, 160, 120, (10, 16, 24), 240)
         rect(144, 384, 160, 120, (70, 92, 108), 180, filled=False)
         preview_pos = Vec(224, 434)
-        self.draw_gear_back(game, preview_pos, scale=1.55)
-        self.bank.draw('player', preview_pos, self.visual_time, Vec(0, -1), 'idle', scale=1.55)
-        self.draw_gear_front(game, preview_pos, Vec(1, 0), scale=1.55)
+        self.bank.draw(self.hero_sprite_key(game), preview_pos, self.visual_time, Vec(0, -1), 'idle', scale=1.55)
+        self.draw_amulet_orbit(game, preview_pos, scale=1.45)
         for i, (gear_key, slot_label) in enumerate(GEAR_SLOTS):
             pt = GEAR_SLOT_POS[i]
             owned = game.bag.get(gear_key, 0) > 0

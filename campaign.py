@@ -516,7 +516,7 @@ class CampaignGame(LegacyGame):
         if any(box["required"] and box["id"] not in self.collected for box in self.chests):
             return "필수 상자 E로 열기"
         if self.frozen_gate and not self.frozen_gate.opened:
-            return "불 잔상으로 얼음문 녹이기"
+            return "불 잔상으로 문 녹이기"
         return "출구 개방"
 
     def give(self, loot, reward_id):

@@ -805,5 +805,125 @@
     "draw_height": 88,
     "offset_y": 6,
     "loop": true
+  },
+  "player_coat": {
+    "file": "images/hero_coat.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 6,
+    "draw_width": 80,
+    "draw_height": 80,
+    "offset_y": 8,
+    "direction_order": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6
+      },
+      "walk": {
+        "row": 4,
+        "frames": 6,
+        "fps": 10
+      },
+      "dash": {
+        "row": 8,
+        "frames": 4,
+        "fps": 18
+      },
+      "slash": {
+        "row": 12,
+        "frames": 5,
+        "fps": 12
+      }
+    },
+    "mirror_directions": {
+      "left": "right"
+    }
+  },
+  "player_gloves": {
+    "file": "images/hero_gloves.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 6,
+    "draw_width": 80,
+    "draw_height": 80,
+    "offset_y": 8,
+    "direction_order": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6
+      },
+      "walk": {
+        "row": 4,
+        "frames": 6,
+        "fps": 10
+      },
+      "dash": {
+        "row": 8,
+        "frames": 4,
+        "fps": 18
+      },
+      "slash": {
+        "row": 12,
+        "frames": 5,
+        "fps": 12
+      }
+    },
+    "mirror_directions": {
+      "left": "right"
+    }
+  },
+  "player_coat_gloves": {
+    "file": "images/hero_coat_gloves.png",
+    "frame_width": 64,
+    "frame_height": 64,
+    "frames": 6,
+    "draw_width": 80,
+    "draw_height": 80,
+    "offset_y": 8,
+    "direction_order": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6
+      },
+      "walk": {
+        "row": 4,
+        "frames": 6,
+        "fps": 10
+      },
+      "dash": {
+        "row": 8,
+        "frames": 4,
+        "fps": 18
+      },
+      "slash": {
+        "row": 12,
+        "frames": 5,
+        "fps": 12
+      }
+    },
+    "mirror_directions": {
+      "left": "right"
+    }
   }
 }
