@@ -11,7 +11,7 @@ DEFAULT_PATH = Path(__file__).resolve().parent / "saves/campaign_progress.json"
 def validate(data):
     if not isinstance(data, dict) or data.get("version") != 2:
         raise ValueError("지원하지 않는 새 모험 저장입니다.")
-    for key, maximum in (("stage", 14), ("next_stage", 15), ("hp", 6), ("weapon", 3)):
+    for key, maximum in (("stage", 14), ("next_stage", 15), ("hp", 240), ("weapon", 3)):
         value = data.get(key)
         if type(value) is not int or not 0 <= value <= maximum or (key in ("hp", "weapon") and value < 1):
             raise ValueError("진행 정보가 올바르지 않습니다.")
@@ -56,7 +56,14 @@ def validate(data):
 
 def read(path=DEFAULT_PATH):
     try:
-        return validate(json.loads(Path(path).read_text(encoding="utf-8"))), ""
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        # 구버전(하트 6칸) 저장 파일은 100 HP 스케일로 안전하게 자동 변환한다.
+        if isinstance(raw, dict) and raw.get("version") == 2 and raw.get("hp_scale") != 100:
+            hp = raw.get("hp")
+            if type(hp) is int and 1 <= hp <= 6:
+                raw["hp"] = max(1, round(hp * 100 / 6))
+                raw["hp_scale"] = 100
+        return validate(raw), ""
     except FileNotFoundError:
         return None, ""
     except (OSError, ValueError, TypeError):

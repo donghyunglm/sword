@@ -63,4 +63,4 @@ class ElementSkillTests(unittest.TestCase):
         self.assertEqual(target.hp, 1)
         self.assertGreater(target.freeze_left, 0)
         self.assertFalse(c.element_skill.bolts)
-        self.assertEqual(c.player.hp, 6)
+        self.assertEqual(c.player.hp, c.player.max_hp)

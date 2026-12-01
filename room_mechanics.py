@@ -55,7 +55,7 @@ class RoomMechanics:
             active = phase >= .8
             self.flames.append((vent, active))
             if active and vent.distance(game.combat.player.pos) < 65:
-                damage = 1 if 'heatproof_gloves' in game.equipped else 2
+                damage = 12 if 'heatproof_gloves' in game.equipped else 24
                 if game.combat.player.hurt(damage):
                     game.combat.events.append(('hurt', vent))
 

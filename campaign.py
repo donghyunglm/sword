@@ -62,7 +62,7 @@ class CampaignGame(LegacyGame):
         # 제작 전 등록 재료는 재실행 시 인벤토리로 돌아가도록 저장한다.
         for key, count in self.forge_inputs.items():
             saved_bag[key] = saved_bag.get(key, 0) + count
-        return {"version": 2, "stage": self.index, "next_stage": self.next_stage, "phase": phase,
+        return {"version": 2, "hp_scale": C.MAX_HP, "stage": self.index, "next_stage": self.next_stage, "phase": phase,
                 "hp": max(1, self.combat.player.hp), "weapon": self.combat.player.weapon,
                 "element": self.combat.element, "bag": saved_bag, "equipped": sorted(self.equipped),
                 "cleared": list(self.cleared), "collected": sorted(self.collected), "opened": sorted(self.opened),
@@ -171,7 +171,7 @@ class CampaignGame(LegacyGame):
         self.combat = Combat(CampaignArena(data), p, purification=True, seal_break=True)
         self.combat.movement_facing = True
         self.combat.element = previous_element if previous_element in self.owned_elements else None
-        self.combat.magic_damage = 2
+        self.combat.magic_damage = 20
         self.room = RoomMechanics(self)
         self.hazard_period = 4.5
         if index == 5:
@@ -224,6 +224,8 @@ class CampaignGame(LegacyGame):
     def _apply_gear(self):
         p = self.combat.player
         p.environment_speed = 0.72 if self.stage["region"] == 2 and "fur_leather_coat" not in self.equipped else 1.0
+        p.fire_resistant = "heatproof_gloves" in self.equipped
+        p.cold_resistant = "fur_leather_coat" in self.equipped
         p.magic_resistant = "magic_resist_amulet" in self.equipped
         p.gear_speed_mult = 1.10 if "fur_leather_coat" in self.equipped else 1.0
         p.gear_range_bonus = 6.0 if "heatproof_gloves" in self.equipped else 0.0
@@ -310,11 +312,12 @@ class CampaignGame(LegacyGame):
         return True
 
     def use_potion(self):
-        if self.combat.player.hp >= C.MAX_HP or not self.bag.get('healing_potion'):
+        p = self.combat.player
+        if p.hp >= p.max_hp or not self.bag.get('healing_potion'):
             return False
         self.bag['healing_potion'] -= 1
-        self.combat.player.hp = min(C.MAX_HP, self.combat.player.hp + 2)
-        self.tell("회복약 사용 · 체력 +2")
+        p.heal(C.POTION_HEAL)
+        self.tell(f"회복약 사용 · HP +{C.POTION_HEAL}")
         self.persist()
         return True
 
@@ -386,7 +389,8 @@ class CampaignGame(LegacyGame):
         c.aim_target = None
         c.player.facing = Vec(0, -1)
         c.player.environment_speed = 1
-        c.player.pos, c.player.hp = Vec(560, 285), C.MAX_HP
+        c.player.pos, c.player.hp = Vec(560, 285), c.player.max_hp
+        c.player.display_hp = float(c.player.hp)
         if self.forge_job:
             c.player.pos, c.player.facing = FORGE_WORK_POS, Vec(-1, 0)
         c.enemies, c.devices, c.projectiles, c.slashes = [], [], [], []
@@ -858,7 +862,7 @@ class CampaignGame(LegacyGame):
         if self.hazard_active > 0:
             self.hazard_active = max(0, self.hazard_active - dt)
             resistant = "heatproof_gloves" in self.equipped if hazard == "fire" else "magic_resist_amulet" in self.equipped
-            if self.combat.player.pos.distance(self.hazard_marker) < 65 and self.combat.player.hurt(1 if resistant else 2):
+            if self.combat.player.pos.distance(self.hazard_marker) < 65 and self.combat.player.hurt(12 if resistant else 24):
                 self.combat.events.append(("hurt", self.combat.player.pos))
             if self.hazard_active == 0:
                 self.hazard_marker = None

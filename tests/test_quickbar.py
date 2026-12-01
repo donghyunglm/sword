@@ -48,9 +48,9 @@ class QuickbarTests(unittest.TestCase):
         self.drag_entry('item:healing_potion', Vec(180, 608))
         self.assertEqual(self.game.bag['healing_potion'], count)
         self.game.toggle_inventory()
-        self.game.combat.player.hp = 2
+        self.game.combat.player.hp = 20
         self.assertTrue(self.game.select_item(2))
-        self.assertEqual(self.game.combat.player.hp, 4)
+        self.assertEqual(self.game.combat.player.hp, 60)
         self.assertEqual(self.game.bag['healing_potion'], count - 1)
 
     def test_layout_restore_and_old_save_migration(self):

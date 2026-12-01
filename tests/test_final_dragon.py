@@ -21,7 +21,7 @@ class FinalDragonTests(unittest.TestCase):
         self.assertEqual(boss.state, "stunned")
         self.assertEqual(boss.timer, 3)
         self.assertEqual(c.counter_left, 3)
-        self.assertEqual(c.player.hp, 6)
+        self.assertEqual(c.player.hp, c.player.max_hp)
         self.assertEqual(c.counter_charges, 2)
         self.assertEqual(c.skill_element, "fire")
         self.assertIsNone(c.element)
@@ -44,7 +44,7 @@ class FinalDragonTests(unittest.TestCase):
         c.parry_left = 0
         c.update(1 / 120)
         self.assertNotEqual(boss.state, "stunned")
-        self.assertLess(c.player.hp, 6)
+        self.assertLess(c.player.hp, c.player.max_hp)
 
     def test_matching_shield_and_single_backstab_bonus(self):
         c, boss = self.encounter()

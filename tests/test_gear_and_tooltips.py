@@ -72,6 +72,33 @@ class GearAndTooltipTests(unittest.TestCase):
         self.assertEqual(g.bag['echo_shard'], 0)
         self.assertEqual(g.combat.burst_gauge, 100.0)
 
+    def test_hp_100_damage_scaling_drain_bar_and_legacy_save_migration(self):
+        import json
+        from pathlib import Path
+        from campaign_save import read
+        g = CampaignGame('.cache/unused-hp100.json')
+        g.new_game()
+        p = g.combat.player
+        self.assertEqual(p.hp, 100)
+        self.assertEqual(p.max_hp, 100)
+        self.assertTrue(p.hurt(28))
+        self.assertEqual(p.hp, 72)
+        self.assertEqual(p.display_hp, 100.0)
+        g.combat.update(0.2)
+        self.assertLess(p.display_hp, 100.0)
+        self.assertGreater(p.display_hp, 72.0)
+        # Legacy 6-heart save (hp=3 without hp_scale) migrates cleanly to hp=50
+        snap = g.snapshot('hub')
+        snap.pop('hp_scale', None)
+        snap['hp'] = 3
+        path = Path('.cache/legacy-hp6-test.json')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(snap, ensure_ascii=False), encoding='utf-8')
+        loaded, notice = read(path)
+        self.assertEqual(notice, '')
+        self.assertEqual(loaded['hp'], 50)
+        self.assertEqual(loaded['hp_scale'], 100)
+
 
 if __name__ == '__main__':
     unittest.main()

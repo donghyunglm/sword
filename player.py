@@ -9,12 +9,19 @@ class Player:
     facing: Vec = field(default_factory=lambda: Vec(0, 1))
     radius: float = 14
     hp: int = C.MAX_HP
+    max_hp: int = C.MAX_HP
+    display_hp: float = -1.0
     invulnerable: float = 0
     dash_left: float = 0
     cooldown: float = 0
     moving: bool = False
     weapon: int = 1
     upgrades: dict = field(default_factory=lambda: dict.fromkeys(C.UPGRADES, 0))
+    damage_taken: int = 0
+
+    def __post_init__(self):
+        if self.display_hp < 0:
+            self.display_hp = float(self.hp)
 
     @property
     def speed(self):
@@ -30,9 +37,15 @@ class Player:
     def trail_lifetime(self):
         return C.TRAIL_LIFETIME + self.upgrades["lifetime"] * 0.2
 
-    def hurt(self, amount=1):
+    def hurt(self, amount=15):
         if self.invulnerable > 0 or self.dash_left > 0:
             return False
-        self.hp = max(0, self.hp - amount)
+        dmg = max(1, int(round(amount)))
+        self.hp = max(0, self.hp - dmg)
+        self.damage_taken += dmg
         self.invulnerable = 1.0
         return True
+
+    def heal(self, amount):
+        self.hp = min(self.max_hp, self.hp + int(round(amount)))
+        self.display_hp = max(self.display_hp, float(self.hp))

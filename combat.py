@@ -45,7 +45,7 @@ class Combat:
         self.dash_direction = None
         self.arrows = None  # 기존 전투 테스트는 무제한, 새 모험은 화살 수량을 설정한다.
         self.shot_targets = []
-        self.magic_damage = 1
+        self.magic_damage = 20
         self.parry_left = self.parry_cooldown = 0.0
         self.parry_count = 0
         self.combo_step = 0
@@ -555,11 +555,15 @@ class Combat:
                 continue
             if isinstance(enemy, FinalDragon) and enemy.state == "stunned":
                 continue
-            if p.pos.distance(enemy.pos) < p.radius + enemy.radius and p.hurt():
+            contact_dmg = (32 if type(enemy) is FinalDragon else
+                           28 if isinstance(enemy, FinalDragon) or enemy.kind in ("guardian", "knight", "dragon") else
+                           16 if enemy.kind in ("boar", "sentinel") else 12)
+            if p.pos.distance(enemy.pos) < p.radius + enemy.radius and p.hurt(contact_dmg):
                 self.events.append(("hurt", p.pos))
                 knock = (p.pos - enemy.pos).normalized() * 35
                 p.pos, _ = self.arena.move(p.pos, knock, p.radius)
-            if getattr(enemy, "kind", "") == "dragon" and enemy.threatens(p.pos) and p.hurt():
+            breath_dmg = 22 if getattr(p, "magic_resistant", False) else 30
+            if getattr(enemy, "kind", "") == "dragon" and enemy.threatens(p.pos) and p.hurt(breath_dmg):
                 self.events.append(("hurt", p.pos))
             for hazard in getattr(enemy, "hazards", ()):
                 if hazard["warn"] <= 0 and hazard["active"] > 0:
@@ -567,12 +571,27 @@ class Combat:
                         hazard["detonated"] = True
                         self.events.append(("hazard_detonate_" + hazard["kind"], hazard["pos"]))
                     if not hazard["hit"] and p.pos.distance(hazard["pos"]) <= hazard["radius"] + p.radius * 0.5:
-                        if p.hurt():
+                        hkind = hazard["kind"]
+                        if hkind == "fire":
+                            hdmg = 14 if getattr(p, "fire_resistant", False) else 28
+                        elif hkind == "ice":
+                            hdmg = 19 if getattr(p, "cold_resistant", False) else 26
+                        else:
+                            hdmg = 14 if getattr(p, "magic_resistant", False) else 28
+                        if p.hurt(hdmg):
                             hazard["hit"] = True
                             self.events.append(("hurt", p.pos))
         self.parry_left = max(0, self.parry_left - dt)
         for bullet in self.projectiles[:]:
             if p.pos.distance(bullet.pos) < p.radius + bullet.radius:
-                if p.hurt(1 if getattr(p, "magic_resistant", False) else self.magic_damage):
+                if bullet.kind == "fire":
+                    bdmg = 10 if getattr(p, "fire_resistant", False) else 20
+                else:
+                    bdmg = max(1, self.magic_damage // 2) if getattr(p, "magic_resistant", False) else self.magic_damage
+                if p.hurt(bdmg):
                     self.events.append(("hurt", p.pos))
                 self.projectiles.remove(bullet)
+        if p.display_hp > p.hp:
+            p.display_hp = max(float(p.hp), p.display_hp - max(36.0, (p.display_hp - p.hp) * 4.5) * dt)
+        else:
+            p.display_hp = float(p.hp)

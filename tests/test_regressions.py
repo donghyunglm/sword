@@ -64,7 +64,7 @@ class RegressionTests(unittest.TestCase):
         c.spawn("wolf", Vec(560, 245))
         c.dash()
         self.advance(c, 0.15)
-        self.assertEqual(c.player.hp, 6)
+        self.assertEqual(c.player.hp, c.player.max_hp)
 
     def test_boss_dodge_trail_reaches_weakness_before_expiry(self):
         c = Combat()
@@ -85,7 +85,7 @@ class RegressionTests(unittest.TestCase):
         self.assertTrue(c.slash())
         self.advance(c, 0.6)
         self.assertEqual(boss.hp, 12)
-        self.assertEqual(c.player.hp, 6)
+        self.assertEqual(c.player.hp, c.player.max_hp)
         self.assertTrue(c.ready)
 
 

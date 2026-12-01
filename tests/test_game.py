@@ -127,7 +127,7 @@ class GameTests(unittest.TestCase):
         g.enter_gate()
         self.assertEqual(g.mode, "upgrade")
         g.choose_upgrade(0)
-        self.assertEqual(g.combat.player.hp, 6)
+        self.assertEqual(g.combat.player.hp, g.combat.player.max_hp)
         self.assertEqual(g.mode, "transit")
 
     def test_trial_stage_selection_preserves_existing_save(self):
