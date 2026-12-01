@@ -55,6 +55,7 @@ class Combat:
         self.fire_cd_bonus = 0.0
         self.weapon_levels = {"1": 0, "2": 0, "3": 0}
         self.active_seal = None
+        self.biome_theme = "forest"
         self.burst_lines = []
         self.burst_ghosts = []
         self.counter_left = 0.0
@@ -541,8 +542,11 @@ class Combat:
                     self.events.append(("boss_impact", enemy.pos))
             if getattr(enemy, "projectile_request", False):
                 direction = enemy.direction.normalized()
+                p_kind = enemy.kind
+                if enemy.kind == "mage":
+                    p_kind = {"fortress": "ember", "frozen": "frost", "sanctuary": "dragon"}.get(self.biome_theme, "mage")
                 self.projectiles.append(Projectile(enemy.pos + direction * (enemy.radius + 12), direction * 240,
-                                                   kind=enemy.kind))
+                                                   kind=p_kind))
                 enemy.projectile_request = False
         self.projectiles = [b for b in self.projectiles if b.update(dt, self.arena)]
         self.element_skill.update(dt, self)

@@ -53,9 +53,9 @@ BOSS_ESCORTS = {
     "final_dragon": ("mage", "wolf"),
 }
 BOSS_GIMMICKS = {
-    "fire_guardian": ("brazier", "화염 화로", (Vec(255, 445), Vec(865, 445))),
-    "ice_guardian": ("frost_pillar", "서리 기둥", (Vec(255, 445), Vec(865, 445))),
-    "knight": ("rune_pillar", "룬 석상", (Vec(265, 450), Vec(855, 450))),
+    "fire_guardian": ("brazier", "화염 화로", "방어막·장판 강화 중 (검격 파괴)", (Vec(255, 445), Vec(865, 445))),
+    "ice_guardian": ("frost_pillar", "서리 기둥", "갑주 강화 중 (불/검 파괴)", (Vec(255, 445), Vec(865, 445))),
+    "knight": ("rune_pillar", "룬 석상", "방패 공급 중 (검격 파괴)", (Vec(265, 450), Vec(855, 450))),
 }
 
 
@@ -271,6 +271,7 @@ class CampaignGame(LegacyGame):
         self.combat = Combat(CampaignArena(data), p, purification=True, seal_break=True)
         self.combat.movement_facing = True
         self.combat.element = previous_element if previous_element in self.owned_elements else None
+        self.combat.biome_theme = data.get("theme", "forest")
         self.combat.magic_damage = 20
         self.room = RoomMechanics(self)
         self.hazard_period = 4.5
@@ -315,12 +316,16 @@ class CampaignGame(LegacyGame):
             self.combat.enemies.append(enemy)
             self._boss = enemy
             if boss in BOSS_GIMMICKS:
-                tag, label, positions = BOSS_GIMMICKS[boss]
+                tag, label, sub_label, positions = BOSS_GIMMICKS[boss]
                 for gpos in positions:
                     dev = self.combat.spawn_device("crystal", gpos)
+                    dev.radius = 30
+                    dev.max_hp = dev.hp = 2
                     dev.tag = tag
                     dev.label = label
+                    dev.sub_label = sub_label
                     self._boss_gimmicks.append(dev)
+            self._gimmick_pulse_timer = 4.5
             if boss in BOSS_DIALOGUES:
                 title, line = BOSS_DIALOGUES[boss][0]
                 self.boss_callout = {"title": title, "line": line, "left": 3.6, "urgent": False}
@@ -1136,7 +1141,7 @@ class CampaignGame(LegacyGame):
         for corpse in self.corpses:
             corpse[1] += dt
         self.corpses = [corpse for corpse in self.corpses if corpse[1] < 1.6]
-        self._update_boss_room(c)
+        self._update_boss_room(c, dt)
         if self._boss and self._boss.hp <= 0:
             self.corpses.append([self._boss, 0])
             c.devices = [d for d in c.devices if d.kind != "crystal"]
@@ -1182,12 +1187,12 @@ class CampaignGame(LegacyGame):
             if c.player.pos.distance(Vec(*self.stage["exit"])) < 42:
                 self.enter_gate()
 
-    def _update_boss_room(self, c):
+    def _update_boss_room(self, c, dt=0.0):
         boss = self._boss
         if not boss or boss.hp <= 0:
             return
         boss_key = self.stage.get("boss")
-        # 1) 보스방 환경 기믹 오브젝트 파괴 보상 처리
+        # 1) 보스방 환경 기믹 오브젝트 파괴 보상 및 생존 시 보스 방어막 강화 펄스
         remaining = []
         for dev in self._boss_gimmicks:
             if dev.hp > 0 and dev in c.devices:
@@ -1220,13 +1225,25 @@ class CampaignGame(LegacyGame):
                 c.events.append(("shield_hit", boss.pos))
                 self.tell("룬 석상 파괴! 수호기사 방어막 약화 · Q +25%!", 3.5)
         self._boss_gimmicks = remaining
+        if self._boss_gimmicks and hasattr(boss, "shield_hp"):
+            self._gimmick_pulse_timer = getattr(self, "_gimmick_pulse_timer", 4.5) - dt
+            if self._gimmick_pulse_timer <= 0:
+                self._gimmick_pulse_timer = 4.5
+                if 0 < boss.shield_hp < 8:
+                    boss.shield_hp = min(8, boss.shield_hp + 1)
+                    c.events.append(("shield_hit", boss.pos))
+                    lbl = getattr(self._boss_gimmicks[0], "label", "수호석")
+                    self.tell(f"{lbl}이(가) 보스 방어막을 +1 강화했습니다! 먼저 파괴하세요!", 3.0)
 
         # 최종 마룡 2페이즈 주술 결정 파괴 시 역류 피해(-3) + Q +30%
         if boss_key == "final_dragon":
             live_crystals = {d.uid: d for d in c.devices if d.kind == "crystal"}
             for uid, d in live_crystals.items():
                 if not getattr(d, "label", ""):
+                    d.radius = 30
+                    d.max_hp = getattr(d, "max_hp", 2)
                     d.tag, d.label = "dragon_crystal", "주술 결정"
+                    d.sub_label = "파괴 시 마룡 역류 -3 · Q +30%"
                 self._dragon_crystals_seen.add(uid)
             broken = [uid for uid in list(self._dragon_crystals_seen) if uid not in live_crystals]
             for uid in broken:

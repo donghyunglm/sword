@@ -443,21 +443,51 @@ class Renderer:
             color = WHITE if device.flash else dev_col
             if tag:
                 pulse = 4 * math.sin(self.visual_time * 7)
-                circle(device.pos, device.radius + 10 + pulse, dev_col, 75, True)
-                circle(device.pos, device.radius + 14 + pulse, GOLD if tag == "brazier" else dev_col, 190)
+                # 대형 마법 받침대 + 빛나는 속성 오라
+                circle(device.pos + Vec(0, -14), 38, INK, 160, True)
+                circle(device.pos + Vec(0, -12), 40 + pulse, dev_col, 95, True)
+                circle(device.pos + Vec(0, -12), 44 + pulse, GOLD if tag == "brazier" else WHITE if tag == "frost_pillar" else dev_col, 215)
             name = "crystal" if device.kind == "crystal" else "terminal"
             frame = 1 if device.flash else 0
-            if tag == "brazier" and self.bank.draw_cell("fire_relic_test", 0, 0, device.pos + Vec(0, 6), 88, 66):
-                pass
-            elif tag == "frost_pillar" and self.bank.draw_cell("ice_relic_test", 0, 0, device.pos + Vec(0, 6), 88, 66):
-                pass
-            elif not self.bank.draw_cell(name, frame, 0, device.pos, 72 if tag else 67, 72 if tag else 67):
+            if tag in ("brazier", "frost_pillar"):
+                relic_key = "fire_relic_test" if tag == "brazier" else "ice_relic_test"
+                entry = self.bank.entries.get(relic_key)
+                if entry:
+                    img = entry[0]
+                    # 넓은 투명 여백을 잘라내고 74×116px 대형 빛나는 기둥으로 출력!
+                    bob = math.sin(self.visual_time * 3.8 + device.pos.x) * 4
+                    img.clip_draw(int(img.w * 0.31), int(img.h * 0.08),
+                                  int(img.w * 0.38), int(img.h * 0.88),
+                                  int(device.pos.x), int(device.pos.y + 18 + bob), 74, 116)
+                else:
+                    circle(device.pos, 32, color, 200, True)
+            elif tag in ("rune_pillar", "dragon_crystal"):
+                if not self.bank.draw_cell("crystal", frame, 0, device.pos + Vec(0, 10), 108, 108):
+                    circle(device.pos, 34, color, 200, True)
+            elif not self.bank.draw_cell(name, frame, 0, device.pos, 67, 67):
                 circle(device.pos, device.radius, color, 180, True)
             if device.kind == "terminal":
                 self.text(device.link, device.pos.x - 5, device.pos.y - 8, 16, color)
             elif getattr(device, "label", ""):
+                # 기둥 상단 미니 HP 바 + 역할이 한눈에 보이는 2줄 안내 배지
+                max_dhp = max(1, getattr(device, "max_hp", 2))
+                bar_w = 56
+                bx = device.pos.x - bar_w / 2
+                by = device.pos.y + 74
+                rect(bx, by, bar_w, 7, INK, 235)
+                rect(bx + 1, by + 1, (bar_w - 2) * max(0, device.hp / max_dhp), 5, dev_col, 245)
+                rect(bx, by, bar_w, 7, GOLD if tag == "brazier" else WHITE, 190, filled=False)
                 lbl = device.label
-                self.text(lbl, device.pos.x - len(lbl) * 6, device.pos.y + 42, 14, GOLD if tag == "brazier" else dev_col)
+                sub = getattr(device, "sub_label", "")
+                box_w = max(116, len(sub) * 11 + 18) if sub else 96
+                box_h = 38 if sub else 22
+                rx = device.pos.x - box_w / 2
+                ry = device.pos.y - 54 - (14 if sub else 0)
+                rect(rx, ry, box_w, box_h, (12, 18, 28), 220)
+                rect(rx, ry, box_w, box_h, dev_col, 210, filled=False)
+                self.text(lbl, device.pos.x - len(lbl) * 6.5, ry + box_h - 11, 14, GOLD if tag == "brazier" else WHITE)
+                if sub:
+                    self.text(sub, rx + 8, ry + 10, 14, dev_col)
         if (game.index == 15 or getattr(game, "modern_combat", False)):
             for kind, drop_pos in game.element_drops:
                 color = element_color(kind)
@@ -566,8 +596,15 @@ class Renderer:
                     if device.kind == "crystal":
                         tag = getattr(device, "tag", "")
                         t_col = FIRE if tag == "brazier" else FROST if tag == "frost_pillar" else VIOLET
-                        line(device.pos, enemy.pos, t_col, 165)
-                        line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD if tag != "frost_pillar" else WHITE, 100)
+                        line(device.pos, enemy.pos, t_col, 185)
+                        line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD if tag != "frost_pillar" else WHITE, 125)
+                        # 기둥에서 보스 방어막으로 에너지가 흘러드는 애니메이션 구체 3개!
+                        delta_v = enemy.pos - device.pos
+                        for k in range(3):
+                            frac = (self.visual_time * 0.75 + k / 3.0) % 1.0
+                            orb = device.pos + delta_v * frac
+                            circle(orb, 6, t_col, 215, True)
+                            circle(orb, 3, WHITE, 240, True)
             if getattr(enemy, "is_boss", False):
                 aura_r = enemy.radius + 10 + 3 * math.sin(self.visual_time * 9)
                 circle(enemy.pos, aura_r, RED if getattr(enemy, "phase", 1) >= 2 else VIOLET, 165)
@@ -658,7 +695,13 @@ class Renderer:
             is_player = actor is combat.player
             kind = "player" if is_player else actor.kind
             sprite = getattr(actor, "sprite_key", "")
-            draw_kind = sprite if (not is_player and sprite and sprite in self.bank.entries) else kind
+            theme_suffix = {"fortress": "fire", "frozen": "ice", "sanctuary": "void"}.get(game.stage.get("theme", ""), "")
+            if not is_player and sprite and sprite in self.bank.entries:
+                draw_kind = sprite
+            elif not is_player and not sprite and theme_suffix and f"{kind}_{theme_suffix}" in self.bank.entries:
+                draw_kind = f"{kind}_{theme_suffix}"
+            else:
+                draw_kind = kind
             if is_player:
                 state = "dash" if actor.dash_left else "slash" if any(s.age < 0.18 for s in combat.slashes) else "walk" if actor.moving else "idle"
                 direction = actor.facing

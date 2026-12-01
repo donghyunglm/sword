@@ -163,6 +163,19 @@ class BossPatternTests(unittest.TestCase):
         self.assertGreater(g.hazard_period, period_before)
         self.assertGreaterEqual(g.combat.burst_gauge, 20.0)
 
+        # Living frost pillars actively reinforce boss shield after pulse timer
+        g.start_trial(10)
+        g._boss.shield_hp = 5
+        g._gimmick_pulse_timer = 0.01
+        g.update(0.02)
+        self.assertEqual(g._boss.shield_hp, 6)
+        # Frozen mage shoots frost projectiles
+        g.start_trial(8)
+        m = g.combat.spawn("mage", Vec(340, 345))
+        m.attack_wait = 0.005
+        g.combat.update(0.02)
+        self.assertEqual(g.combat.projectiles[-1].kind, "frost")
+
 
 if __name__ == "__main__":
     unittest.main()
