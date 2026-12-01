@@ -127,8 +127,6 @@ class CampaignRenderer(Renderer):
         self.ui_fill('progress_fill', ratio, 925, 681, 290, 42, 24, 372)
         if game.combat.trail:
             self.text(f"잔영 {game.combat.trail.remaining:.1f}초", 790, 660, 16, CYAN)
-        if "fire" in game.owned_elements or game.bag.get('arrow_bundle', 0) > 0:
-            self.text(f"화살 {game.bag.get('arrow_bundle', 0)}", 35, 550, 16, GOLD)
 
     def draw(self, game):
         self._active_game = game
@@ -241,8 +239,6 @@ class CampaignRenderer(Renderer):
                 for i in range(24):
                     snow = Vec(60 + (i * 47 + self.visual_time * 150) % 1000, 125 + (i * 83) % 490)
                     circle(snow, 2, (200, 230, 255), 110, True)
-            if game.index == 7 and game.frozen_gate and not game.frozen_gate.opened:
-                self.text('화살 부족 시 E 보충', 290, 225, 14, GOLD)
             for kind, pos in getattr(game, 'pending_wave', []):
                 circle(pos, 28, GOLD, 180)
                 self.text('진입', pos.x - 15, pos.y + 34, 14, GOLD)
@@ -460,8 +456,9 @@ class CampaignRenderer(Renderer):
             # 왼쪽 위 숫자 영역과 오른쪽 아이콘 영역을 분리한다.
             rect(x - 19, 612, 10, 13, INK, 255)
             self.text(str(slot + 1), x - 18, 618, 14, GOLD if selected else WHITE)
-            if token == 'item:healing_potion':
-                self.text(str(game.bag.get('healing_potion', 0)), x + 9, 592, 14, GOLD)
+            if token in ('item:healing_potion', 'item:echo_shard'):
+                key = token.split(':')[1]
+                self.text(str(game.bag.get(key, 0)), x + 9, 592, 14, GOLD)
 
     def hovered_token(self, game):
         pos = getattr(game, 'pointer_pos', None)

@@ -26,13 +26,6 @@ class RoomMechanics:
                     self.controls.append((marker, device, vent))
 
     def interact(self, game):
-        if (game.index == 7 and game.frozen_gate and not game.frozen_gate.opened
-                and game.combat.player.pos.distance(Vec(360, 260)) < 90
-                and game.bag.get('arrow_bundle', 0) < 6):
-            game.bag['arrow_bundle'] = game.combat.arrows = 6
-            game.tell('얼음문 공략용 화살 6발을 보충했습니다.', 3)
-            game.persist()
-            return True
         device = next((d for _, d, _ in self.controls if d.hp > 0 and d.pos.distance(game.combat.player.pos) < 65), None)
         if not device:
             return False

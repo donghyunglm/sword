@@ -18,11 +18,6 @@ class ElementSkill:
         points = combat.trail.visible_points()
         if len(points) > 6:
             points = [points[round(i * (len(points) - 1) / 5)] for i in range(6)]
-        if combat.skill_element == "fire" and not bonus and combat.arrows is not None:
-            if combat.arrows < len(points):
-                combat.events.append(("no_arrows", combat.player.pos))
-                return False
-            combat.arrows -= len(points)
         # 얼음 잔상 발동 시 각 잔상 주변으로 즉시 서리 충격파가 퍼져 적을 묶는다.
         if combat.skill_element == "ice":
             for pos in points:
