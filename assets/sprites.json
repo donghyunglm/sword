@@ -925,5 +925,8 @@
     "mirror_directions": {
       "left": "right"
     }
+  },
+  "echo_shard": {
+    "file": "campaign/4_items/echo_shard.png"
   }
 }

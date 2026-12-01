@@ -3,7 +3,8 @@ from geometry import Vec
 
 DEFAULT_SLOTS = ['weapon:1', None, None, None, None]
 LEGACY_SLOTS = ['weapon:1', 'weapon:2', 'weapon:3', 'item:ice_stone', 'item:fire_stone']
-ASSIGNABLE = {'weapon:1', 'weapon:2', 'weapon:3', 'item:ice_stone', 'item:fire_stone', 'item:healing_potion'}
+ASSIGNABLE = {'weapon:1', 'weapon:2', 'weapon:3', 'item:ice_stone', 'item:fire_stone',
+              'item:healing_potion', 'item:echo_shard'}
 
 GEAR_SLOT_POSITIONS = (Vec(138, 326), Vec(224, 326), Vec(310, 326))
 
