@@ -23,6 +23,41 @@ HUB_FACILITIES = (("forge", Vec(265, 465), "대장간"), ("storage", Vec(850, 35
                   ("map", Vec(560, 110), "출발"))
 BOSS_RUSH_STAGES = (2, 6, 10, 13, 14)
 
+BOSS_DIALOGUES = {
+    "boar_lord": (
+        ("마족화된 큰 멧돼지", "숲을 짓밟는 거대한 짐승이 바위를 향해 포효한다!"),
+        ("마족화된 큰 멧돼지 · 광폭화", "분노의 울부짖음! 숲의 늑대 2마리가 사냥에 합류한다!"),
+    ),
+    "fire_guardian": (
+        ("불타는 지킴이", "잿더미의 성채에 발을 들인 자, 불꽃에 삼켜지리라."),
+        ("불타는 지킴이 · 2페이즈", "성채의 불꽃이여 깨어나라! 화염 호위가 몰려온다!"),
+    ),
+    "ice_guardian": (
+        ("얼음 수호수", "만년 설원의 침입자는 영원한 빙벽 속에 봉인된다."),
+        ("얼음 수호수 · 2페이즈", "혹한의 울부짖음! 서리 늑대 2마리가 덮쳐온다!"),
+    ),
+    "knight": (
+        ("성문 수호기사", "왕좌로 향하는 자, 먼저 내 대검과 방패를 넘어라."),
+        ("성문 수호기사 · 2페이즈", "성문을 사수하라! 기사단 파수병들이 진형을 펼친다!"),
+    ),
+    "final_dragon": (
+        ("부모를 앗아간 마룡", "그날 밤 살아남은 어린 검사가 여기까지 기어왔구나."),
+        ("부모를 앗아간 마룡 · 2페이즈", "어리석은 복수여! 하늘의 유성과 주술 결정으로 끝을 내주마!"),
+    ),
+}
+BOSS_ESCORTS = {
+    "boar_lord": ("wolf", "wolf"),
+    "fire_guardian": ("mage", "sentinel"),
+    "ice_guardian": ("wolf", "wolf"),
+    "knight": ("sentinel", "sentinel"),
+    "final_dragon": ("mage", "wolf"),
+}
+BOSS_GIMMICKS = {
+    "fire_guardian": ("brazier", "화염 화로", (Vec(255, 445), Vec(865, 445))),
+    "ice_guardian": ("frost_pillar", "서리 기둥", (Vec(255, 445), Vec(865, 445))),
+    "knight": ("rune_pillar", "룬 석상", (Vec(265, 450), Vec(855, 450))),
+}
+
 
 class CampaignGame(LegacyGame):
     modern_combat = True
@@ -65,6 +100,10 @@ class CampaignGame(LegacyGame):
         self.rush_bonus_hp = 0
         self._rush_saved_state = None
         self._rush_result = None
+        self.boss_callout = None
+        self._boss_escorts_spawned = False
+        self._boss_gimmicks = []
+        self._dragon_crystals_seen = set()
         self.tutorial_step = 0
         self._stage_kills = 0
         self._stage_parries = 0
@@ -145,6 +184,10 @@ class CampaignGame(LegacyGame):
         self.rush_bonus_hp = 0
         self._rush_saved_state = None
         self._rush_result = None
+        self.boss_callout = None
+        self._boss_escorts_spawned = False
+        self._boss_gimmicks = []
+        self._dragon_crystals_seen = set()
         self.tutorial_step = 0
         self.training = self.trial = False
         self.bag = {"healing_potion": 2}
@@ -253,6 +296,10 @@ class CampaignGame(LegacyGame):
             if box['id'] in self.opened:
                 self.spawn_loot(box['loot'], box['id'], Vec(*box['pos']), restored=True)
         self._boss = None
+        self.boss_callout = None
+        self._boss_escorts_spawned = False
+        self._boss_gimmicks = []
+        self._dragon_crystals_seen = set()
         boss = data.get("boss")
         replaying_here = self.replaying_region == data["region"] or self.rush_active
         if boss and (replaying_here or (data['id'] + ':defeated' not in self.collected and data['id'] + ':boss' not in self.collected)):
@@ -267,6 +314,16 @@ class CampaignGame(LegacyGame):
             self.combat.uid = 1
             self.combat.enemies.append(enemy)
             self._boss = enemy
+            if boss in BOSS_GIMMICKS:
+                tag, label, positions = BOSS_GIMMICKS[boss]
+                for gpos in positions:
+                    dev = self.combat.spawn_device("crystal", gpos)
+                    dev.tag = tag
+                    dev.label = label
+                    self._boss_gimmicks.append(dev)
+            if boss in BOSS_DIALOGUES:
+                title, line = BOSS_DIALOGUES[boss][0]
+                self.boss_callout = {"title": title, "line": line, "left": 3.6, "urgent": False}
         elif boss:
             self.spawn_loot(data.get('boss_loot', {}), data['id'] + ':boss',
                             Vec(*data.get('boss_pos', [560, 460])), restored=True)
@@ -1003,6 +1060,10 @@ class CampaignGame(LegacyGame):
         was_picking = self.pickup is not None
         self.update_pickup(dt)
         self.toast_left = max(0, self.toast_left - dt)
+        if self.boss_callout:
+            self.boss_callout["left"] -= dt
+            if self.boss_callout["left"] <= 0:
+                self.boss_callout = None
         self.forge_flash = max(0, self.forge_flash - dt)
         if self.mode in ("opening", "ending", "chapter") and self.cutscene:
             prev_idx = self.cutscene.index
@@ -1075,9 +1136,15 @@ class CampaignGame(LegacyGame):
         for corpse in self.corpses:
             corpse[1] += dt
         self.corpses = [corpse for corpse in self.corpses if corpse[1] < 1.6]
+        self._update_boss_room(c)
         if self._boss and self._boss.hp <= 0:
             self.corpses.append([self._boss, 0])
             c.devices = [d for d in c.devices if d.kind != "crystal"]
+            self._boss_gimmicks.clear()
+            for escort in [e for e in c.enemies if getattr(e, "summoned", False) and e.hp > 0]:
+                escort.hp = 0
+                c.events.append(("kill", escort.pos))
+            c.enemies = [e for e in c.enemies if e.hp > 0]
             reward_id = self.stage["id"] + ":boss"
             if self.rush_active:
                 self.tell(f"보스 {self.rush_step + 1}/5 격파! 출구로 이동해 다음 시련을 준비하세요.", 4)
@@ -1114,6 +1181,76 @@ class CampaignGame(LegacyGame):
                 self.tell("길이 열렸습니다. 출구로 이동하세요.", 4)
             if c.player.pos.distance(Vec(*self.stage["exit"])) < 42:
                 self.enter_gate()
+
+    def _update_boss_room(self, c):
+        boss = self._boss
+        if not boss or boss.hp <= 0:
+            return
+        boss_key = self.stage.get("boss")
+        # 1) 보스방 환경 기믹 오브젝트 파괴 보상 처리
+        remaining = []
+        for dev in self._boss_gimmicks:
+            if dev.hp > 0 and dev in c.devices:
+                remaining.append(dev)
+                continue
+            tag = getattr(dev, "tag", "")
+            if tag == "brazier":
+                if hasattr(boss, "shield_hp") and boss.shield_hp > 0:
+                    boss.shield_hp = max(0, boss.shield_hp - 2)
+                    if boss.shield_hp == 0:
+                        boss.break_shield()
+                self.hazard_period += 1.5
+                c.gain_burst(20)
+                c.events.append(("fire_blast", dev.pos))
+                self.tell("화염 화로 파괴! 보스 방어막 약화 · 화염 장판 지연!", 3.5)
+            elif tag == "frost_pillar":
+                if hasattr(boss, "shield_hp") and boss.shield_hp > 0:
+                    boss.shield_hp = max(0, boss.shield_hp - 3)
+                    if boss.shield_hp == 0:
+                        boss.break_shield()
+                c.gain_burst(20)
+                c.events.append(("hazard_detonate_ice", dev.pos))
+                self.tell("서리 기둥 파괴! 수호수 얼음 갑주 대폭 균열!", 3.5)
+            elif tag == "rune_pillar":
+                if hasattr(boss, "shield_hp") and boss.shield_hp > 0:
+                    boss.shield_hp = max(0, boss.shield_hp - 3)
+                    if boss.shield_hp == 0:
+                        boss.break_shield()
+                c.gain_burst(25)
+                c.events.append(("shield_hit", boss.pos))
+                self.tell("룬 석상 파괴! 수호기사 방어막 약화 · Q +25%!", 3.5)
+        self._boss_gimmicks = remaining
+
+        # 최종 마룡 2페이즈 주술 결정 파괴 시 역류 피해(-3) + Q +30%
+        if boss_key == "final_dragon":
+            live_crystals = {d.uid: d for d in c.devices if d.kind == "crystal"}
+            for uid, d in live_crystals.items():
+                if not getattr(d, "label", ""):
+                    d.tag, d.label = "dragon_crystal", "주술 결정"
+                self._dragon_crystals_seen.add(uid)
+            broken = [uid for uid in list(self._dragon_crystals_seen) if uid not in live_crystals]
+            for uid in broken:
+                self._dragon_crystals_seen.discard(uid)
+                if boss.hp > 1:
+                    boss.hp = max(1, boss.hp - 3)
+                    boss.flash = 0.2
+                c.gain_burst(30)
+                c.events.append(("boss_hit", boss.pos))
+                self.tell("주술 결정 파괴 · 마룡 역류 피해 -3 & Q +30%!", 3.5)
+
+        # 2) 보스 2페이즈 돌입 시 호위 2기 소환(연쇄 재대시 발판) + 분노 대사 배너
+        if getattr(boss, "phase", 1) >= 2 and not self._boss_escorts_spawned:
+            self._boss_escorts_spawned = True
+            if boss_key in BOSS_DIALOGUES:
+                title, line = BOSS_DIALOGUES[boss_key][1]
+                self.boss_callout = {"title": title, "line": line, "left": 3.6, "urgent": True}
+            occupied = [e.pos for e in c.enemies]
+            for kind, desired in zip(BOSS_ESCORTS.get(boss_key, ()), (Vec(245, 315), Vec(875, 315))):
+                pos = spawn_position(c.arena, desired, c.player.pos, 18, occupied)
+                escort = c.spawn(kind, pos)
+                escort.hp = 2
+                escort.summoned = True
+                occupied.append(pos)
 
     def update_waves(self, dt):
         c = self.combat

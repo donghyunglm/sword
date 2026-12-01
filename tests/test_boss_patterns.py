@@ -132,6 +132,37 @@ class BossPatternTests(unittest.TestCase):
         self.assertEqual(getattr(g._boss, "sprite_key", ""), "knight")
         self.assertEqual(g._boss.name, "성문 수호기사")
 
+    def test_boar_lord_boss_scale_phase2_escorts_and_gimmick_braziers(self):
+        from campaign import CampaignGame
+        g = CampaignGame('.cache/unused-boss-room.json')
+        g.start_trial(2)  # 1-3 BoarLord
+        boss = g._boss
+        self.assertTrue(getattr(boss, "is_boss", False))
+        self.assertGreaterEqual(getattr(boss, "render_scale", 1.0), 2.0)
+        self.assertIsNotNone(g.boss_callout)
+        boss.hp = boss.max_hp // 2
+        g.update(0.02)
+        self.assertEqual(boss.phase, 2)
+        escorts = [e for e in g.combat.enemies if getattr(e, "summoned", False)]
+        self.assertEqual(len(escorts), 2)
+        self.assertTrue(g.boss_callout["urgent"])
+        # Defeating boss auto-clears summoned escorts
+        boss.hp = 0
+        g.update(0.02)
+        self.assertFalse(any(getattr(e, "summoned", False) for e in g.combat.enemies))
+
+        # 2-4 Fire Guardian spawns 2 braziers; breaking one weakens shield and slows hazards
+        g.start_trial(6)
+        self.assertEqual(len(g._boss_gimmicks), 2)
+        shield_before = g._boss.shield_hp
+        period_before = g.hazard_period
+        g._boss_gimmicks[0].hp = 0
+        g.combat.devices = [d for d in g.combat.devices if d.hp > 0]
+        g.update(0.02)
+        self.assertEqual(g._boss.shield_hp, shield_before - 2)
+        self.assertGreater(g.hazard_period, period_before)
+        self.assertGreaterEqual(g.combat.burst_gauge, 20.0)
+
 
 if __name__ == "__main__":
     unittest.main()

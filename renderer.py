@@ -153,8 +153,8 @@ class Renderer:
         self.effects = [e for e in self.effects if e[2] < 0.7]
 
     def actor(self, kind, pos, direction, state="idle", ghost=False, alpha=255, flash=False,
-              animation_time=None):
-        scale = 2 if kind in ("guardian", "knight", "dragon") else 1
+              animation_time=None, render_scale=None):
+        scale = render_scale if render_scale is not None else (2 if kind in ("guardian", "knight", "dragon") else 1)
         if not ghost:
             circle(pos + Vec(0, -9), 19 * scale, INK, 110, True)
         elif getattr(self, "soul_ghosts", False):
@@ -436,13 +436,28 @@ class Renderer:
                                   warn=0 if game.hazard_active else max(0.05, game.hazard_timer),
                                   max_warn=0.9, active=game.hazard_active, max_active=0.3)
         for device in combat.devices:
-            color = WHITE if device.flash else GOLD if device.kind == "terminal" else VIOLET
+            tag = getattr(device, "tag", "")
+            dev_col = (FIRE if tag == "brazier" else FROST if tag == "frost_pillar"
+                       else VIOLET if tag in ("rune_pillar", "dragon_crystal")
+                       else GOLD if device.kind == "terminal" else VIOLET)
+            color = WHITE if device.flash else dev_col
+            if tag:
+                pulse = 4 * math.sin(self.visual_time * 7)
+                circle(device.pos, device.radius + 10 + pulse, dev_col, 75, True)
+                circle(device.pos, device.radius + 14 + pulse, GOLD if tag == "brazier" else dev_col, 190)
             name = "crystal" if device.kind == "crystal" else "terminal"
             frame = 1 if device.flash else 0
-            if not self.bank.draw_cell(name, frame, 0, device.pos, 67, 67):
+            if tag == "brazier" and self.bank.draw_cell("fire_relic_test", 0, 0, device.pos + Vec(0, 6), 88, 66):
+                pass
+            elif tag == "frost_pillar" and self.bank.draw_cell("ice_relic_test", 0, 0, device.pos + Vec(0, 6), 88, 66):
+                pass
+            elif not self.bank.draw_cell(name, frame, 0, device.pos, 72 if tag else 67, 72 if tag else 67):
                 circle(device.pos, device.radius, color, 180, True)
             if device.kind == "terminal":
                 self.text(device.link, device.pos.x - 5, device.pos.y - 8, 16, color)
+            elif getattr(device, "label", ""):
+                lbl = device.label
+                self.text(lbl, device.pos.x - len(lbl) * 6, device.pos.y + 42, 14, GOLD if tag == "brazier" else dev_col)
         if (game.index == 15 or getattr(game, "modern_combat", False)):
             for kind, drop_pos in game.element_drops:
                 color = element_color(kind)
@@ -546,11 +561,19 @@ class Renderer:
                 mid = visible[len(visible) // 2]
                 self.text("강화 잔영 +30%", mid.x - 45, mid.y + 42, 16, GOLD)
         for enemy in combat.enemies:
-            if type(enemy).__name__ == "FinalDragon":
+            if type(enemy).__name__ in ("FinalDragon", "RegionBoss"):
                 for device in combat.devices:
                     if device.kind == "crystal":
-                        line(device.pos, enemy.pos, VIOLET, 165)
-                        line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD, 95)
+                        tag = getattr(device, "tag", "")
+                        t_col = FIRE if tag == "brazier" else FROST if tag == "frost_pillar" else VIOLET
+                        line(device.pos, enemy.pos, t_col, 165)
+                        line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD if tag != "frost_pillar" else WHITE, 100)
+            if getattr(enemy, "is_boss", False):
+                aura_r = enemy.radius + 10 + 3 * math.sin(self.visual_time * 9)
+                circle(enemy.pos, aura_r, RED if getattr(enemy, "phase", 1) >= 2 else VIOLET, 165)
+                if getattr(enemy, "wall_stunned", False):
+                    circle(enemy.pos, enemy.radius + 14, GOLD, 220)
+                    self.text("약점 개방!", enemy.pos.x - 36, enemy.pos.y + enemy.radius + 22, 16, GOLD)
             if getattr(enemy, "phase", 1) >= 2:
                 aura_r = enemy.radius + 14 + 4 * math.sin(self.visual_time * 12)
                 sk_aura = getattr(enemy, "sprite_key", "")
@@ -668,9 +691,10 @@ class Renderer:
             if not drew_custom:
                 self.actor(draw_kind, actor.pos, direction, draw_state, alpha=alpha,
                            flash=not is_player and actor.flash > 0,
-                           animation_time=animation_time)
+                           animation_time=animation_time,
+                           render_scale=getattr(actor, "render_scale", None))
             if not is_player and actor.flash > 0:
-                is_boss_actor = draw_kind in ("guardian", "knight", "dragon", "fire_guardian", "ice_guardian") or actor.kind in ("guardian", "knight", "dragon")
+                is_boss_actor = getattr(actor, "is_boss", False) or draw_kind in ("guardian", "knight", "dragon", "fire_guardian", "ice_guardian") or actor.kind in ("guardian", "knight", "dragon")
                 f_alpha = int(min(1.0, actor.flash / 0.16) * 195)
                 hit_r = actor.radius + (14 if is_boss_actor else 6)
                 circle(actor.pos + Vec(0, 6), hit_r, WHITE, f_alpha // 2, True)
@@ -955,14 +979,19 @@ class Renderer:
             self.text(f"잔영 {c.trail.remaining:.1f}초", 790, 660, 16, CYAN)
         elif c.dual_mode and c.echo_pos is not None:
             self.text(f"잔영 {c.echo_remaining:.1f}초", 790, 660, 16, CYAN)
-        bosses = [e for e in c.enemies if e.kind in ("guardian", "knight", "dragon")]
+        bosses = [e for e in c.enemies if e.kind in ("guardian", "knight", "dragon") or getattr(e, "is_boss", False)]
         if bosses:
             boss = bosses[0]
             self.ui("boss_frame", 560, 603, 480, 74)
             self.ui_fill("boss_fill", boss.hp / boss.max_hp, 560, 603, 480, 74, 95, 220)
             label = getattr(boss, "name", None) or {"guardian": "숲의 수호수", "knight": "봉인 수호기사", "dragon": "침식된 드래곤"}[boss.kind]
-            state = {"tell": "공격 예고", "charge": "돌진", "attack": "공격", "weak": "약점! F 검격", "stunned": "패링 성공 · 반격", "recover": "회복", "approach": "대기"}[boss.state]
-            self.text(label + "  /  " + state, 325, 666, 18, GOLD if boss.state == "weak" else WHITE)
+            state_map = {"tell": "공격 예고", "windup": "돌진 준비", "charge": "돌진", "attack": "공격",
+                         "weak": "약점! F 검격", "stunned": "패링 성공 · 반격",
+                         "recover": "기절 · 약점!" if getattr(boss, "wall_stunned", False) else "회복",
+                         "approach": "대기"}
+            state = state_map.get(boss.state, "전투")
+            is_weak = boss.state == "weak" or getattr(boss, "wall_stunned", False)
+            self.text(label + "  /  " + state, 325, 666, 18, GOLD if is_weak else WHITE)
         rect(0, 0, C.WIDTH, 78, (9, 17, 27), 245)
         rect(0, 77, C.WIDTH, 2, (68, 98, 107))
         self.ui("dash_ready" if c.ready else "dash_cooldown", 57, 39, 59, 59)

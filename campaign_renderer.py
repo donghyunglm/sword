@@ -55,7 +55,7 @@ class CampaignRenderer(Renderer):
         circle(orb, 10 * s, VIOLET, 80, True)
         self.image('magic_resist_amulet', orb.x, orb.y, 18 * s, 18 * s)
 
-    def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None):
+    def actor(self, kind, pos, direction, state='idle', ghost=False, alpha=255, flash=False, animation_time=None, render_scale=None):
         game = getattr(self, '_active_game', None)
         is_hero = bool(game and kind == 'player' and not ghost and pos == game.combat.player.pos)
         if is_hero and game.pickup:
@@ -81,7 +81,7 @@ class CampaignRenderer(Renderer):
                 if is_hero:
                     self.draw_amulet_orbit(game, pos)
                 return
-        result = super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time)
+        result = super().actor(kind, pos, direction, state, ghost, alpha, flash, animation_time, render_scale=render_scale)
         if is_hero:
             self.draw_amulet_orbit(game, pos)
         return result
@@ -256,6 +256,16 @@ class CampaignRenderer(Renderer):
                 rect(40, 108, 1040, 516, WHITE if self.impact_flash < 0.08 else (235, 70, 75),
                      int(65 * self.impact_flash / 0.14))
             self.hud(game)
+            callout = getattr(game, 'boss_callout', None)
+            if game.mode == 'play' and callout and callout.get('left', 0) > 0:
+                fade = min(1.0, callout['left'] / 0.55)
+                urgent = bool(callout.get('urgent'))
+                bg_c = (38, 14, 18) if urgent else (14, 22, 34)
+                bd_c = (242, 82, 88) if urgent else GOLD
+                rect(250, 514, 620, 56, bg_c, int(225 * fade))
+                rect(250, 514, 620, 56, bd_c, int(235 * fade), filled=False)
+                self.center(callout['title'], 552, 18, (255, 130, 120) if urgent else GOLD)
+                self.center(callout['line'], 528, 16, WHITE)
             if game.mode == 'play' and game.index == 0 and getattr(game, 'tutorial_step', 3) < 3 and game.toast_left <= 0:
                 hints = (
                     '1/3  적 가까이에서 Space로 대시해 잔상 경로를 남기세요',
