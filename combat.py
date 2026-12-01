@@ -589,6 +589,7 @@ class Combat:
                 continue
             contact_dmg = (32 if type(enemy) is FinalDragon else
                            28 if isinstance(enemy, FinalDragon) or enemy.kind in ("guardian", "knight", "dragon") else
+                           24 if getattr(enemy, "is_boss", False) else
                            16 if enemy.kind in ("boar", "sentinel") else 12)
             if p.pos.distance(enemy.pos) < p.radius + enemy.radius and p.hurt(contact_dmg):
                 self.events.append(("hurt", p.pos))

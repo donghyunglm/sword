@@ -7,15 +7,25 @@ from geometry import Vec
 
 
 class BoarLord(Enemy):
-    """1-3 숲의 길목 보스: 바위 충돌 시 긴 약점 창, 체력 절반 이하 2연속 돌진."""
+    """1-3 숲의 길목 보스: 거대 보스 체격, 바위 충돌 시 긴 약점 창·충돌 피해, 체력 절반 이하 2페이즈 분노."""
     def __init__(self, uid, pos):
-        super().__init__(uid, "boar", pos, hp=10, radius=28)
+        super().__init__(uid, "boar", pos, hp=10, radius=34)
         self.max_hp = 10
         self.name = "마족화된 큰 멧돼지"
+        self.is_boss = True
+        self.render_scale = 2.15
+        self.phase = 1
+        self.phase_announce = False
         self.chain_charge = 0
         self.wall_stunned = False
 
+    def _check_phase(self):
+        if self.phase == 1 and self.hp <= self.max_hp // 2:
+            self.phase = 2
+            self.phase_announce = True
+
     def update(self, dt, player, arena, others=()):
+        self._check_phase()
         if self.state == "charge":
             self.flash = max(0, self.flash - dt)
             if self.freeze_left > 0:
@@ -26,9 +36,12 @@ class BoarLord(Enemy):
             self.pos, blocked = arena.move(self.pos, self.direction * (510 * slow * dt), self.radius, False)
             self.timer -= dt
             if blocked:
-                self.state, self.timer = "recover", 1.6
+                self.state, self.timer = "recover", 1.8
                 self.wall_stunned = True
                 self.chain_charge = 0
+                if self.hp > 1:
+                    self.hp -= 1
+                    self.flash = 0.22
                 return
             if self.timer <= 0:
                 if self.hp <= self.max_hp // 2 and self.chain_charge == 0:
@@ -49,6 +62,7 @@ class BoarLord(Enemy):
         damage = 2 if self.state in ("charge", "recover") else 1
         self.hp -= damage
         self.flash = 0.16
+        self._check_phase()
         return True
 
 

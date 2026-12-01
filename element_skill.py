@@ -94,6 +94,17 @@ class ElementSkill:
                     self._fire_splash(bolt.pos, -1, combat)
                 combat.events.append(("element_" + bolt.kind, bolt.pos))
                 continue
+            hit_dev = next((d for d in combat.devices if d.kind == "crystal" and d.hp > 0
+                            and path_hits([old, bolt.pos], d.pos, d.radius + bolt.radius)), None)
+            if hit_dev is not None:
+                hit_dev.receive_slash(2 if bolt.kind == "fire" and getattr(hit_dev, "tag", "") == "frost_pillar" else 1)
+                combat.events.append(("element_" + bolt.kind, hit_dev.pos))
+                if hit_dev.hp <= 0:
+                    combat.kills += 1
+                    combat.events.append(("crystal_break", hit_dev.pos))
+                combat.devices = [d for d in combat.devices if d.hp > 0]
+                if not bolt.pierce:
+                    continue
             targets = [e for e in sorted(combat.enemies, key=lambda e: e.pos.distance(old))
                        if e.hp > 0 and e.uid not in bolt.hit_ids
                        and path_hits([old, bolt.pos], e.pos, e.radius + bolt.radius)]
