@@ -119,6 +119,19 @@ class BossPatternTests(unittest.TestCase):
         self.assertEqual(knight.state, "tell")
         self.assertEqual(knight.chain_lunge, 1)
 
+    def test_knight_boss_uses_knight_sprite_and_has_attack_animation(self):
+        import json
+        from pathlib import Path
+        from campaign import CampaignGame
+        manifest = json.loads((Path(__file__).resolve().parents[1] / "assets/sprites.json").read_text(encoding="utf-8"))
+        self.assertIn("knight", manifest)
+        for st in ("approach", "tell", "charge", "attack", "weak", "recover"):
+            self.assertIn(st, manifest["knight"]["animations"])
+        g = CampaignGame('.cache/unused-knight-sprite.json')
+        g.start_trial(13)
+        self.assertEqual(getattr(g._boss, "sprite_key", ""), "knight")
+        self.assertEqual(g._boss.name, "성문 수호기사")
+
 
 if __name__ == "__main__":
     unittest.main()

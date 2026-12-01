@@ -179,9 +179,9 @@
     "frame_width": 96,
     "frame_height": 96,
     "frames": 4,
-    "draw_width": 65,
-    "draw_height": 65,
-    "offset_y": 11,
+    "draw_width": 112,
+    "draw_height": 112,
+    "offset_y": 16,
     "animations": {
       "approach": {
         "row": 0,
@@ -197,6 +197,11 @@
         "row": 8,
         "frames": 4,
         "fps": 14
+      },
+      "attack": {
+        "row": 12,
+        "frames": 4,
+        "fps": 12
       },
       "weak": {
         "row": 16,

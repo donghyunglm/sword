@@ -435,17 +435,16 @@ class Renderer:
                 else:
                     self.ice_crystal(bullet.pos, vel_dir, 0.55, 190)
             elif bullet.kind == "knight_wave":
-                # 성문 수호기사 전용: 초승달 황금-백청 검기 파동
+                # 성문 수호기사 전용: 자홍·진홍 초승달 대검 검기 파동 스프라이트 + 잔광 꼬리
+                tail = bullet.pos - vel_dir * 26
                 side = Vec(-vel_dir.y, vel_dir.x)
-                tip = bullet.pos + vel_dir * 12
-                left = bullet.pos - vel_dir * 8 + side * 18
-                right = bullet.pos - vel_dir * 8 - side * 18
-                for offset in (-2, 0, 2):
-                    shift = vel_dir * offset
-                    col = WHITE if offset == 0 else GOLD
-                    line(left + shift, tip + shift, col, 235)
-                    line(tip + shift, right + shift, col, 235)
-                line(bullet.pos - vel_dir * 22, bullet.pos, SOUL, 150)
+                line(tail, bullet.pos, VIOLET, 195)
+                line(tail + side * 6, bullet.pos + side * 6, (235, 68, 128), 145)
+                line(tail - side * 6, bullet.pos - side * 6, (235, 68, 128), 145)
+                circle(bullet.pos, bullet.radius + 7, VIOLET, 85, True)
+                if not self.bank.draw_rotated_cell("projectiles", 2, 1, bullet.pos, 70, 70, angle):
+                    circle(bullet.pos, bullet.radius + 3, VIOLET, 220, True)
+                    circle(bullet.pos, bullet.radius * 0.55, WHITE, 235, True)
             else:
                 row = 1 if bullet.kind == "knight" else 0
                 frame = 2 if bullet.kind == "dragon" else int(self.visual_time * 10) % 4
@@ -517,8 +516,10 @@ class Renderer:
                         line(device.pos + Vec(0, 3), enemy.pos + Vec(0, 3), GOLD, 95)
             if getattr(enemy, "phase", 1) >= 2:
                 aura_r = enemy.radius + 14 + 4 * math.sin(self.visual_time * 12)
-                circle(enemy.pos, aura_r, RED if getattr(enemy, "sprite_key", "") != "ice_guardian" else FROST, 170)
-                circle(enemy.pos, aura_r + 6, GOLD, 100)
+                sk_aura = getattr(enemy, "sprite_key", "")
+                aura_col = FROST if sk_aura == "ice_guardian" else VIOLET if sk_aura == "knight" else RED
+                circle(enemy.pos, aura_r, aura_col, 175)
+                circle(enemy.pos, aura_r + 6, (235, 68, 128) if sk_aura == "knight" else GOLD, 110)
             for h in getattr(enemy, "hazards", ()):
                 self.draw_hazard_zone(h["pos"], h["radius"], h["kind"],
                                       h["warn"], h.get("max_warn", 0.75),
@@ -528,7 +529,7 @@ class Renderer:
                 circle(enemy.pos, enemy.radius + 7 + 3 * math.sin(self.visual_time * 15), color, 170)
             if enemy.kind in ("guardian", "knight", "dragon") and enemy.state == "weak":
                 circle(enemy.pos, enemy.radius + 7, GOLD, 160)
-            if enemy.kind == "dragon" and enemy.state in ("tell", "attack"):
+            if enemy.kind == "dragon" and not getattr(enemy, "sprite_key", "") and enemy.state in ("tell", "attack"):
                 if enemy.attack == "breath":
                     if enemy.state == "tell":
                         charge = max(0, 1 - enemy.timer / 0.9)
@@ -563,6 +564,12 @@ class Renderer:
                     for j in range(3):
                         back = enemy.pos - enemy.direction * (16 + j * 15)
                         self.ice_crystal(back, enemy.direction, 0.5, 190)
+                elif sk == "knight":
+                    side = Vec(-enemy.direction.y, enemy.direction.x)
+                    for off in (-14, 0, 14):
+                        col = WHITE if off == 0 else VIOLET
+                        line(enemy.pos + side * off - enemy.direction * 54, enemy.pos + side * off, col, 215)
+                    circle(enemy.pos + enemy.direction * 14, 24, (235, 68, 128), 160)
                 else:
                     line(enemy.pos - enemy.direction * 40, enemy.pos, GOLD, 120)
             if (game.index == 15 or getattr(game, "modern_combat", False)) and hasattr(enemy, "shield_hp"):
@@ -590,6 +597,8 @@ class Renderer:
                 continue
             is_player = actor is combat.player
             kind = "player" if is_player else actor.kind
+            sprite = getattr(actor, "sprite_key", "")
+            draw_kind = sprite if (not is_player and sprite and sprite in self.bank.entries) else kind
             if is_player:
                 state = "dash" if actor.dash_left else "slash" if any(s.age < 0.18 for s in combat.slashes) else "walk" if actor.moving else "idle"
                 direction = actor.facing
@@ -598,13 +607,13 @@ class Renderer:
                 state, direction, alpha = actor.state, actor.direction, 255
                 if kind == "mage" and actor.cast_left > 0:
                     state = "cast"
-                if kind == "dragon":
+                if draw_kind == "dragon":
                     self.dragon_attack = "stomp" if actor.attack == "lunge" else actor.attack
                     self.dragon_reach = actor.breath_reach
             facing = (("right" if direction.x > 0 else "left") if abs(direction.x) > abs(direction.y)
                       else ("up" if direction.y > 0 else "down"))
             actor_key = (game.index, 0 if is_player else actor.uid)
-            phase = ("breath_charge" if kind == "dragon" and state == "attack"
+            phase = ("breath_charge" if draw_kind == "dragon" and state == "attack"
                      and actor.breath_reach < 160 else state)
             token = (phase, facing)
             if actor_key not in self.animation_starts or self.animation_starts[actor_key][0] != token:
@@ -614,12 +623,13 @@ class Renderer:
                 aura = element_color(combat.element, actor.weapon)
                 radius = 29 + 2 * math.sin(self.visual_time * 3)
                 circle(actor.pos + Vec(0, -10), radius, aura, 38, True)
-            draw_state = "weak" if state == "stunned" else "stomp_attack" if kind == "dragon" and state == "charge" else state
-            sprite = getattr(actor, "sprite_key", "")
+            draw_state = ("weak" if state == "stunned"
+                          else "stomp_attack" if draw_kind == "dragon" and state == "charge"
+                          else state)
             sprite_state = "stun" if state == "stunned" else "tell" if state in ("windup", "tell") else "charge" if state in ("charge", "attack") else "idle"
             if sprite and self.bank.draw(sprite + "_" + sprite_state, actor.pos, animation_time, direction, scale=2):
                 continue
-            self.actor(kind, actor.pos, direction, draw_state, alpha=alpha,
+            self.actor(draw_kind, actor.pos, direction, draw_state, alpha=alpha,
                        flash=not is_player and actor.flash > 0,
                        animation_time=animation_time)
             if is_player and (combat.element or actor.weapon == 2):
