@@ -215,14 +215,35 @@ class CampaignRenderer(Renderer):
         if game.combat.trail:
             self.text(f"잔영 {game.combat.trail.remaining:.1f}초", 790, 660, 16, CYAN)
 
+    def draw_cursor(self, game):
+        """안 D 하이브리드 커서: 전투 중엔 기존 조준점 유지, 메뉴·인벤토리에선 잔영 단검, 드래그 시 집는 철제 건틀릿."""
+        pos = getattr(game, 'pointer_pos', None)
+        if pos is None:
+            return
+        in_live_combat = (game.mode == 'play' and not game.paused
+                          and not game.inventory_open and not getattr(game, 'drag', None))
+        if in_live_combat:
+            return
+        if getattr(game, 'drag', None):
+            # 드래그 중: 아이템을 꽉 집어 드는 철제 건틀릿 손 + 은은한 청록 잔상
+            self.bank.draw_cell('ui_cursor', 2, 0, pos + Vec(10, -8), 38, 38, 0.98)
+            return
+        hovering = bool(self.hovered_token(game))
+        col = 1 if hovering else 0
+        # 단검 끝(좌상단 픽셀)이 실제 포인터 좌표 pos에 정확히 맞도록 오프셋 배치
+        self.bank.draw_cell('ui_cursor', col, 0, pos + Vec(14, -14), 34, 34, 0.98)
+
     def draw(self, game):
         self._active_game = game
         if game.mode in ('opening', 'ending', 'chapter') and getattr(game, 'cutscene', None):
             p.clear_canvas()
             self.cutscene(game)
+            self.draw_cursor(game)
             return
         if game.mode in ('title', 'select'):
-            return super().draw(game)
+            super().draw(game)
+            self.draw_cursor(game)
+            return
         if game.mode in ('hub', 'forge', 'map'):
             p.clear_canvas()
             self.image('hub_room', 560, 380, 1120, 760)
@@ -463,6 +484,7 @@ class CampaignRenderer(Renderer):
             token = self.hovered_token(game)
             if token:
                 self.draw_tooltip(game, token)
+        self.draw_cursor(game)
 
     def cutscene(self, game):
         cs = game.cutscene

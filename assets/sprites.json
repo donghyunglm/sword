@@ -316,6 +316,12 @@
     "frame_height": 256,
     "frames": 1
   },
+  "ui_cursor": {
+    "file": "images/ui_cursor.png",
+    "frame_width": 32,
+    "frame_height": 32,
+    "frames": 3
+  },
   "forest": {
     "file": "images/forest.png",
     "draw_width": 1040,

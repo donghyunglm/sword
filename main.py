@@ -177,11 +177,12 @@ def main(argv=None):
     from audio import Audio
     import pico2d.pico2d as engine
     from sdl2 import (SDL_SetRenderDrawBlendMode, SDL_BLENDMODE_BLEND, SDL_SetWindowTitle,
-                      SDL_GetWindowFlags, SDL_WINDOW_INPUT_FOCUS)
+                      SDL_GetWindowFlags, SDL_WINDOW_INPUT_FOCUS, SDL_ShowCursor, SDL_DISABLE, SDL_ENABLE)
 
     pico.open_canvas(C.WIDTH, C.HEIGHT, sync=not args.smoke_test)
     SDL_SetWindowTitle(engine.window, "잔영의 검 | Afterimage Sword".encode("utf-8"))
     SDL_SetRenderDrawBlendMode(engine.renderer, SDL_BLENDMODE_BLEND)
+    SDL_ShowCursor(SDL_DISABLE)
     renderer, audio = None, None
     try:
         renderer = Renderer()
@@ -466,6 +467,7 @@ def main(argv=None):
             audio.sounds.clear()
         if renderer:
             renderer.close()
+        SDL_ShowCursor(SDL_ENABLE)
         pico.close_canvas()
 
 
