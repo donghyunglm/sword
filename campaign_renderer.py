@@ -210,6 +210,202 @@ class CampaignRenderer(Renderer):
         self.text('↑ ↓ 이동  ·  Enter 선택  ·  마우스 클릭 지원', 32, 22, 14, (162, 182, 202))
         self.text('4개 지역 · 16라운드 · 거점 단조 · 마룡 보스전', 792, 22, 14, (208, 184, 132))
 
+    def _select_regions(self):
+        return (
+            ('1지역 · 마족화된 숲', (96, 214, 148), (0, 1, 2)),
+            ('2지역 · 불타는 요새', (248, 138, 76), (3, 4, 5, 6)),
+            ('3지역 · 혹한의 땅', (124, 214, 252), (7, 8, 9, 10)),
+            ('4지역 · 용의 성', (246, 194, 98), (11, 12, 13, 14)),
+        )
+
+    def select_stage_rects(self):
+        rects = {}
+        panel_w, panel_h, gap_x, gap_y = 298, 252, 16, 18
+        for r_idx, (_, _, stage_indices) in enumerate(self._select_regions()):
+            col = r_idx % 2
+            row = r_idx // 2
+            px0 = 44 + col * (panel_w + gap_x)
+            py0 = 346 if row == 0 else 76
+            py1 = py0 + panel_h
+            for k, st_idx in enumerate(stage_indices):
+                ry0 = py1 - 48 - (k + 1) * 42 - k * 7
+                rects[st_idx] = (px0 + 12, ry0, panel_w - 24, 42)
+        return rects
+
+    def select_start_button_rect(self):
+        return (698, 100, 358, 54)
+
+    def select_stage_at(self, pos):
+        if pos is None:
+            return None
+        for st_idx, (x0, y0, w, h) in self.select_stage_rects().items():
+            if x0 <= pos.x <= x0 + w and y0 <= pos.y <= y0 + h:
+                return st_idx
+        return None
+
+    def _in_rect(self, pos, box):
+        if pos is None:
+            return False
+        x0, y0, w, h = box
+        return x0 <= pos.x <= x0 + w and y0 <= pos.y <= y0 + h
+
+    def _wrap_korean(self, text, size, max_w):
+        from ctypes import byref, c_int
+        font = self.fonts[size].font
+        lines, cur = [], ''
+        for ch in str(text):
+            cand = cur + ch
+            w, h = c_int(), c_int()
+            p.TTF_SizeUTF8(font, cand.encode('utf-8'), byref(w), byref(h))
+            if w.value > max_w and cur:
+                lines.append(cur.strip())
+                cur = ch.lstrip()
+            else:
+                cur = cand
+        if cur.strip():
+            lines.append(cur.strip())
+        return lines
+
+    def select_screen(self, game):
+        from ctypes import byref, c_int
+        if self.title_bg:
+            self.title_bg.draw(560, 380, 1120, 760)
+        else:
+            self.image('sanctuary', 560, 380, 1120, 760)
+        self.image('title_vignette', 560, 380, 1120, 760)
+        self.image('select_header', 560, 682, 620, 130)
+
+        pos = getattr(game, 'pointer_pos', None)
+        hovered_st = self.select_stage_at(pos)
+        if hovered_st is not None:
+            game.selected_stage = hovered_st
+        sel = max(0, min(len(game.stages) - 1, getattr(game, 'selected_stage', 0)))
+        stage_rects = self.select_stage_rects()
+        regions = self._select_regions()
+        panel_w, panel_h, gap_x, gap_y = 298, 252, 16, 18
+
+        # 좌측 2×2 지역별 스테이지 카드 그리드
+        sel_region_info = regions[0]
+        for r_idx, (r_name, r_col, stage_indices) in enumerate(regions):
+            col = r_idx % 2
+            row = r_idx // 2
+            px0 = 44 + col * (panel_w + gap_x)
+            py0 = 346 if row == 0 else 76
+            py1 = py0 + panel_h
+            is_sel_region = sel in stage_indices
+            if is_sel_region:
+                sel_region_info = (r_name, r_col, stage_indices)
+            rect(px0, py0, panel_w, panel_h, (12, 19, 30), 210)
+            rect(px0, py0, panel_w, panel_h, r_col if is_sel_region else (68, 92, 118), 190 if is_sel_region else 120, filled=False)
+            # 지역 헤더 바 + 좌측 악센트 바 + 세리프 지역명
+            rect(px0 + 1, py1 - 38, panel_w - 2, 37, (18, 28, 42), 215)
+            rect(px0 + 1, py1 - 38, 4, 37, r_col, 240)
+            line(Vec(px0, py1 - 38), Vec(px0 + panel_w, py1 - 38), r_col if is_sel_region else (68, 92, 118), 115)
+            self.serif_text(r_name, px0 + 16, py1 - 19, 16, r_col if is_sel_region else WHITE)
+
+            for st_idx in stage_indices:
+                st = game.stages[st_idx]
+                rx0, ry0, rw, rh = stage_rects[st_idx]
+                active = (st_idx == sel)
+                cy = ry0 + rh // 2
+                if active:
+                    rect(rx0 - 2, ry0 - 2, rw + 4, rh + 4, (72, 226, 248), 75, filled=False)
+                    rect(rx0, ry0, rw, rh, (18, 46, 62), 235)
+                    rect(rx0, ry0, rw, rh, (112, 238, 252), 245, filled=False)
+                    polygon([Vec(rx0 + 12, cy + 4), Vec(rx0 + 16, cy), Vec(rx0 + 12, cy - 4), Vec(rx0 + 8, cy)],
+                            (135, 246, 255))
+                    id_x = rx0 + 24
+                else:
+                    rect(rx0, ry0, rw, rh, (16, 24, 36), 180)
+                    rect(rx0, ry0, rw, rh, (58, 78, 102), 115, filled=False)
+                    id_x = rx0 + 14
+
+                # 스테이지 번호 뱃지
+                rect(id_x, cy - 11, 36, 22, (28, 74, 92) if active else (24, 35, 50), 220)
+                rect(id_x, cy - 11, 36, 22, r_col if active else (84, 108, 134), 195 if active else 120, filled=False)
+                self.text(st['id'], id_x + 6, cy, 14, (232, 252, 255) if active else (182, 198, 214))
+                self.text(st['title'], id_x + 44, cy, 16, WHITE if active else (206, 218, 230))
+
+                boss_kind = st.get('boss')
+                if boss_kind:
+                    is_final = (boss_kind == 'final_dragon')
+                    tag = 'FINAL' if is_final else 'BOSS'
+                    t_col = GOLD if is_final else (255, 142, 134)
+                    bg_col = (72, 42, 18) if is_final else (68, 24, 30)
+                    bw_tag = 48 if is_final else 44
+                    tx0 = rx0 + rw - bw_tag - 8
+                    rect(tx0, cy - 10, bw_tag, 20, bg_col, 225)
+                    rect(tx0, cy - 10, bw_tag, 20, t_col, 215, filled=False)
+                    tw, th = c_int(), c_int()
+                    p.TTF_SizeUTF8(self.fonts[14].font, tag.encode('utf-8'), byref(tw), byref(th))
+                    self.text(tag, int(tx0 + (bw_tag - tw.value) / 2), cy, 14, t_col)
+
+        # 우측 실시간 스테이지 프리뷰 카드
+        st = game.stages[sel]
+        r_name, r_col, _ = sel_region_info
+        px0, py0, pw, ph = 678, 76, 398, 522
+        rect(px0, py0, pw, ph, (12, 19, 30), 220)
+        rect(px0, py0, pw, ph, (92, 152, 180), 175, filled=False)
+
+        # 실제 스테이지 배경 썸네일 뷰포트
+        vx, vy, vw, vh = 696, 396, 362, 184
+        rect(vx - 2, vy - 2, vw + 4, vh + 4, r_col, 165, filled=False)
+        self.image(st['background'], vx + vw // 2, vy + vh // 2, vw, vh)
+        rect(vx, vy, vw, 42, (8, 12, 20), 160)
+        self.pill(st['id'], vx + 34, vy + vh - 22, 14, (232, 252, 255), r_col, (12, 24, 36), 225, pad_x=12, pad_y=4)
+        boss_names = {
+            'boar_lord': '지역 보스 · 숲의 멧돼지 군주',
+            'fire_guardian': '지역 보스 · 불타는 지킴이',
+            'ice_guardian': '지역 보스 · 얼음 수호수',
+            'knight': '지역 보스 · 성문 수호기사',
+            'final_dragon': '최종 보스 · 붉은 마룡',
+        }
+        boss_kind = st.get('boss')
+        if boss_kind:
+            is_final = (boss_kind == 'final_dragon')
+            b_col = GOLD if is_final else (255, 142, 134)
+            self.pill('★ 최종 보스전' if is_final else '★ 지역 보스전',
+                      vx + vw - 68, vy + vh - 22, 14, b_col, b_col, (32, 16, 20), 225, pad_x=10, pad_y=4)
+        self.text(r_name, vx + 12, vy + 20, 14, r_col)
+
+        # 세리프 스테이지 제목 + 공략 설명 + 목표 뱃지
+        self.serif_text(st['title'], 698, 358, 26, WHITE)
+        line(Vec(698, 332), Vec(1056, 332), (72, 108, 134), 120)
+
+        story_lines = self._wrap_korean(st.get('story', ''), 16, 354)[:3]
+        for li, ln in enumerate(story_lines):
+            self.text(ln, 698, 304 - li * 24, 16, (204, 218, 232))
+
+        # 목표 · 전투 유형 카드
+        rect(698, 180, 358, 44, (17, 27, 40), 210)
+        rect(698, 180, 358, 44, (68, 96, 122), 135, filled=False)
+        obj_txt = boss_names[boss_kind] if boss_kind else f"목표: 적 {st['goal']}처치 · 필드 돌파"
+        self.text(obj_txt, 714, 202, 14, GOLD if boss_kind else CYAN)
+
+        # 하단 체험 시작하기 버튼
+        sbx, sby, sbw, sbh = self.select_start_button_rect()
+        start_hover = self._in_rect(pos, (sbx, sby, sbw, sbh))
+        rect(sbx - 2, sby - 2, sbw + 4, sbh + 4, (72, 226, 248), 115 if start_hover else 70, filled=False)
+        rect(sbx, sby, sbw, sbh, (24, 62, 82) if start_hover else (18, 46, 62), 240)
+        rect(sbx, sby, sbw, sbh, (132, 246, 255) if start_hover else (104, 228, 244), 245, filled=False)
+        scy = sby + sbh // 2
+        polygon([Vec(sbx + 22, scy + 5), Vec(sbx + 28, scy), Vec(sbx + 22, scy - 5), Vec(sbx + 16, scy)],
+                (140, 248, 255))
+        self.serif_text('체험 시작하기', sbx + 42, scy, 20, WHITE)
+        tw, th = c_int(), c_int()
+        p.TTF_SizeUTF8(self.fonts[14].font, b'Enter', byref(tw), byref(th))
+        kw = max(54, tw.value + 16)
+        kx0 = sbx + sbw - 16 - kw
+        rect(kx0, scy - 12, kw, 24, (28, 82, 102), 230)
+        rect(kx0, scy - 12, kw, 24, (124, 240, 255), 230, filled=False)
+        self.text('Enter', int(kx0 + (kw - tw.value) / 2), scy, 14, (232, 252, 255))
+
+        # 하단 미니멀 푸터 바 (타이틀과 동일 톤)
+        rect(0, 0, 1120, 44, (8, 12, 20), 190)
+        line(Vec(0, 44), Vec(1120, 44), (75, 110, 138), 100)
+        self.text('↑ ↓ ← → 이동  ·  Enter / 클릭 시작  ·  Esc 돌아가기', 32, 22, 14, (162, 182, 202))
+        self.text('라운드 체험은 기존 진행 저장을 변경하지 않습니다', 756, 22, 14, (138, 218, 232))
+
     def floor(self, game):
         rect(0, 0, 1120, 760, INK)
         self.image(game.stage['background'], 560, 366, 1040, 516)
@@ -327,7 +523,10 @@ class CampaignRenderer(Renderer):
             # 드래그 중: 아이템을 꽉 집어 드는 철제 건틀릿 손 + 은은한 청록 잔상
             self.bank.draw_cell('ui_cursor', 2, 0, pos + Vec(10, -8), 38, 38, 0.98)
             return
-        hovering = bool(self.hovered_token(game)) or (game.mode == 'title' and self.title_button_at(pos) is not None)
+        hovering = (bool(self.hovered_token(game))
+                    or (game.mode == 'title' and self.title_button_at(pos) is not None)
+                    or (game.mode == 'select' and (self.select_stage_at(pos) is not None
+                                                   or self._in_rect(pos, self.select_start_button_rect()))))
         col = 1 if hovering else 0
         # 단검 끝(좌상단 픽셀)이 실제 포인터 좌표 pos에 정확히 맞도록 오프셋 배치
         self.bank.draw_cell('ui_cursor', col, 0, pos + Vec(14, -14), 34, 34, 0.98)
@@ -1134,6 +1333,16 @@ class CampaignRenderer(Renderer):
             if idx is not None:
                 game.title_selected = idx
                 game.activate_title_option(idx)
+                return True
+            return False
+        if game.mode == 'select':
+            st_idx = self.select_stage_at(pos)
+            if st_idx is not None:
+                game.selected_stage = st_idx
+                game.start_trial(st_idx)
+                return True
+            if self._in_rect(pos, self.select_start_button_rect()):
+                game.start_trial(game.selected_stage)
                 return True
             return False
         if game.mode == 'play' and game.paused and not game.inventory_open:

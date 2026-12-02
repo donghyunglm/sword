@@ -355,6 +355,10 @@ def main(argv=None):
                             game.selected_stage = (game.selected_stage - 1) % len(game.stages)
                         elif key in (pico.SDLK_DOWN, pico.SDLK_s):
                             game.selected_stage = (game.selected_stage + 1) % len(game.stages)
+                        elif key in (pico.SDLK_LEFT, pico.SDLK_a):
+                            game.selected_stage = (game.selected_stage - 4) % len(game.stages)
+                        elif key in (pico.SDLK_RIGHT, pico.SDLK_d):
+                            game.selected_stage = (game.selected_stage + 4) % len(game.stages)
                         elif key == pico.SDLK_RETURN:
                             game.start_trial(game.selected_stage)
                         elif key == pico.SDLK_ESCAPE:

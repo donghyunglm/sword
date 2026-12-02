@@ -334,6 +334,12 @@
     "frame_height": 380,
     "frames": 1
   },
+  "select_header": {
+    "file": "images/select_header.png",
+    "frame_width": 620,
+    "frame_height": 130,
+    "frames": 1
+  },
   "forest": {
     "file": "images/forest.png",
     "draw_width": 1040,

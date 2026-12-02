@@ -76,6 +76,10 @@ class Renderer:
         if self.font_path is None:
             raise RuntimeError("글꼴을 찾지 못했습니다. Windows의 맑은 고딕 글꼴이 필요합니다.")
         self.fonts = {size: p.load_font(self.font_path, size) for size in (14, 16, 18, 20, 23, 26, 32, 42, 64)}
+        serif_candidates = [Path("C:/Windows/Fonts/HANBatangB.ttf"), Path("C:/Windows/Fonts/batang.ttc")]
+        serif_path = next((str(f) for f in serif_candidates if f.exists()), None)
+        self.serif_fonts = ({size: p.load_font(serif_path, size) for size in (16, 18, 20, 23, 26, 32)}
+                            if serif_path else self.fonts)
         self.bank = SpriteBank(p)
         self.effects = []
         self.debug = False
@@ -93,6 +97,11 @@ class Renderer:
     def text(self, message, x, y, size=20, color=WHITE):
         self.fonts[size].draw(x + 1, y - 1, str(message), (3, 8, 14))
         self.fonts[size].draw(x, y, str(message), color)
+
+    def serif_text(self, message, x, y, size=20, color=WHITE):
+        font = self.serif_fonts.get(size, self.fonts[size])
+        font.draw(x + 1, y - 1, str(message), (3, 8, 14))
+        font.draw(x, y, str(message), color)
 
     def ui(self, name, x, y, width, height, alpha=1):
         return self.bank.draw_cell("ui_" + name, 0, 0, Vec(x, y), width, height, alpha)
@@ -1135,20 +1144,23 @@ class Renderer:
         if game.notice:
             self.center(game.notice, 83, 14, RED)
 
+    def select_screen(self, game):
+        self.shade()
+        self.center("라운드 체험", 600, 42, CYAN)
+        self.center("위·아래 방향키로 선택 / Enter 시작 / Esc 돌아가기", 558, 18, MUTED)
+        for i, stage in enumerate(game.stages):
+            y = 525 - i * 29
+            color = GOLD if i == game.selected_stage else WHITE
+            self.text(("▶ " if i == game.selected_stage else "   ") + stage["id"] + "  " + stage["title"],
+                      370, y, 18, color)
+        self.center("라운드 체험은 기존 진행 저장을 변경하지 않습니다.", 65, 16, CYAN)
+
     def menu(self, game):
         if game.mode == "title":
             self.shade()
             self.title(game)
         elif game.mode == "select":
-            self.shade()
-            self.center("라운드 체험", 600, 42, CYAN)
-            self.center("위·아래 방향키로 선택 / Enter 시작 / Esc 돌아가기", 558, 18, MUTED)
-            for i, stage in enumerate(game.stages):
-                y = 525 - i * 29
-                color = GOLD if i == game.selected_stage else WHITE
-                self.text(("▶ " if i == game.selected_stage else "   ") + stage["id"] + "  " + stage["title"],
-                          370, y, 18, color)
-            self.center("라운드 체험은 기존 진행 저장을 변경하지 않습니다.", 65, 16, CYAN)
+            self.select_screen(game)
         elif game.inventory_open and game.mode == "play":
             self.shade()
             self.center("획득 아이템", 610, 42, CYAN)
@@ -1227,4 +1239,6 @@ class Renderer:
     def close(self):
         # SDL 종료 전에 네이티브 텍스처와 글꼴을 해제한다.
         self.bank.entries.clear()
+        if self.serif_fonts is not self.fonts:
+            self.serif_fonts.clear()
         self.fonts.clear()
