@@ -114,6 +114,7 @@ class CampaignGame(LegacyGame):
         self._stage_parries = 0
         self.cutscene = None
         self._pending_stage = None
+        self.title_selected = 0
 
     def snapshot(self, phase=None):
         phase = phase or self.mode
@@ -1059,6 +1060,19 @@ class CampaignGame(LegacyGame):
         self.mode, self.paused, self.inventory_open = "title", False, False
         self.trial = self.training = False
         self.saved, self.notice = read(self.save_path)
+        self.title_selected = 0
+
+    def activate_title_option(self, index=None):
+        idx = self.title_selected if index is None else index
+        if idx == 0:
+            self.new_game(show_opening=True)
+        elif idx == 1:
+            if not self.continue_game():
+                self.notice = "저장된 모험 기록이 없습니다."
+        elif idx == 2:
+            self.start_training()
+        elif idx == 3:
+            self.open_trial_select()
 
     def update(self, dt, movement=Vec()):
         if self.paused:

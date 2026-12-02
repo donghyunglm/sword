@@ -322,6 +322,18 @@
     "frame_height": 32,
     "frames": 3
   },
+  "title_logo": {
+    "file": "images/title_logo.png",
+    "frame_width": 680,
+    "frame_height": 260,
+    "frames": 1
+  },
+  "title_vignette": {
+    "file": "images/title_vignette.png",
+    "frame_width": 560,
+    "frame_height": 380,
+    "frames": 1
+  },
   "forest": {
     "file": "images/forest.png",
     "draw_width": 1040,

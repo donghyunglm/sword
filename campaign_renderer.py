@@ -3,7 +3,7 @@ import math
 from pathlib import Path
 import time
 import pico2d as p
-from renderer import Renderer, rect, circle, line, WHITE, INK, GOLD, CYAN, MUTED, FIRE, VIOLET
+from renderer import Renderer, rect, circle, line, polygon, WHITE, INK, GOLD, CYAN, MUTED, FIRE, VIOLET, RED
 from geometry import Vec
 from campaign import HUB_FACILITIES, BOSS_RUSH_STAGES
 from campaign_data import REGIONS
@@ -100,16 +100,115 @@ class CampaignRenderer(Renderer):
             rect(bx, by, bw, bh, border, min(230, alpha + 45), filled=False)
         self.text(message, int(cx - w.value / 2), int(cy), size, color)
 
+    def title_button_rects(self):
+        bw, bh, gap = 384, 54, 14
+        x0 = 560 - bw // 2
+        top_y = 374
+        return [(x0, top_y - idx * (bh + gap), bw, bh) for idx in range(4)]
+
+    def title_button_at(self, pos):
+        if pos is None:
+            return None
+        for idx, (x0, y0, bw, bh) in enumerate(self.title_button_rects()):
+            if x0 <= pos.x <= x0 + bw and y0 <= pos.y <= y0 + bh:
+                return idx
+        return None
+
+    def _title_save_summary(self, game):
+        saved = getattr(game, 'saved', None)
+        if not saved:
+            return None
+        phase = saved.get('phase')
+        if phase == 'hub':
+            return '여정의 거점 · 저장 기록'
+        if phase == 'victory':
+            return '최종 클리어 · 저장 기록'
+        st_idx = saved.get('stage', 0)
+        if 0 <= st_idx < len(game.stages):
+            st = game.stages[st_idx]
+            return f"{st['id']} {st['title']} · 저장 기록"
+        return '저장 기록 이어서 진행'
+
     def title(self, game):
+        # 안 A: 시네마틱 중앙 대칭형 타이틀 UI (배경 용의 문·마법진 중앙 구도 + 세리프 로고 + 글래스 버튼 스택)
         if self.title_bg:
             self.title_bg.draw(560, 380, 1120, 760)
-            rect(0, 0, 1120, 760, INK, 145)
         else:
             self.image('sanctuary', 560, 380, 1120, 760)
-            rect(0, 0, 1120, 760, INK, 195)
-        super().title(game)
-        rect(80, 120, 980, 32, INK, 220)
-        self.text("4개 지역 · 잔상 연쇄 액션 · 거점 제작 · 용을 향한 복수", 92, 137, 18, GOLD)
+        self.image('title_vignette', 560, 380, 1120, 760)
+
+        # 우측 중앙 청록 잔영 궤적 + 질주하는 주인공 분신 4체 (부드러운 호흡 애니메이션)
+        t = self.visual_time
+        trail_pts = [
+            Vec(798 + i * 68, 306 + i * 16 + math.sin(t * 2.1 + i * 0.55) * 3.0)
+            for i in range(4)
+        ]
+        for a, b in zip(trail_pts, trail_pts[1:]):
+            for dy in (-4, -2, 0, 2, 4):
+                line(a + Vec(0, dy - 6), b + Vec(0, dy - 6), (55, 224, 245), 42 if abs(dy) == 4 else 85)
+            line(a + Vec(0, -6), b + Vec(0, -6), (210, 252, 255), 185)
+        for i, pt in enumerate(trail_pts):
+            is_ghost = i < 3
+            if is_ghost:
+                circle(pt + Vec(0, -4), 26, (50, 215, 240), 34 + i * 10, True)
+            self.actor('player', pt, Vec(1, 0), ghost=is_ghost, alpha=85 + i * 52)
+
+        # 상단 중앙 세리프 로고 엠블럼 + 검 장식선 + 캐치프레이즈
+        self.image('title_logo', 560, 565, 680, 260)
+
+        # 중앙 세로 다크 글래스 버튼 스택 (호버 시 마우스 우선 포커스, 아니면 키보드 선택 유지)
+        hovered = self.title_button_at(getattr(game, 'pointer_pos', None))
+        active_idx = hovered if hovered is not None else getattr(game, 'title_selected', 0)
+        save_sub = self._title_save_summary(game)
+        entries = (
+            ('새 모험', 'Enter', '기존 진행을 초기화하고 새로 시작' if (game.saved and active_idx == 0) else None, True),
+            ('이어하기', 'C', save_sub if save_sub else '저장 기록 없음', bool(game.saved)),
+            ('잔영 검술 연습장', 'T', None, True),
+            ('라운드 체험', 'F2', None, True),
+        )
+        from ctypes import byref, c_int
+        for idx, ((x0, y0, bw, bh), (label, key_txt, sub, enabled)) in enumerate(zip(self.title_button_rects(), entries)):
+            active = (idx == active_idx)
+            cy = y0 + bh // 2
+            if active:
+                rect(x0 - 3, y0 - 3, bw + 6, bh + 6, (72, 226, 248), 75, filled=False)
+                rect(x0, y0, bw, bh, (18, 44, 58), 232)
+                rect(x0, y0, bw, bh, (112, 238, 252) if enabled else MUTED, 245, filled=False)
+                polygon([Vec(x0 + 18, cy + 5), Vec(x0 + 23, cy), Vec(x0 + 18, cy - 5), Vec(x0 + 13, cy)],
+                        (135, 246, 255) if enabled else MUTED)
+                lx = x0 + 34
+            else:
+                rect(x0, y0, bw, bh, (13, 20, 31), 192)
+                rect(x0, y0, bw, bh, (74, 98, 124), 135, filled=False)
+                lx = x0 + 26
+
+            title_col = (WHITE if enabled else MUTED) if active else ((214, 224, 236) if enabled else (112, 132, 146))
+            if sub:
+                self.text(label, lx, cy + 9, 20 if active else 18, title_col)
+                sub_col = (146, 220, 234) if (enabled and idx == 1) else (238, 152, 142) if idx == 0 else (120, 138, 152)
+                self.text(sub, lx, cy - 12, 14, sub_col)
+            else:
+                self.text(label, lx, cy, 20 if active else 18, title_col)
+
+            # 우측 단축키 키캡 뱃지
+            tw, th = c_int(), c_int()
+            p.TTF_SizeUTF8(self.fonts[14].font, key_txt.encode('utf-8'), byref(tw), byref(th))
+            kw = max(32, tw.value + 16)
+            kh = 24
+            kx0 = x0 + bw - 16 - kw
+            ky0 = cy - kh // 2
+            rect(kx0, ky0, kw, kh, (28, 78, 96) if active else (24, 34, 48), 220 if active else 195)
+            rect(kx0, ky0, kw, kh, (112, 234, 248) if active else (95, 118, 145), 220 if active else 135, filled=False)
+            self.text(key_txt, int(kx0 + (kw - tw.value) / 2), cy, 14, (226, 252, 255) if active else (172, 190, 208))
+
+        if game.notice:
+            self.pill(game.notice, 560, 108, 14, RED, RED, (16, 18, 26), 210, pad_x=16, pad_y=6)
+
+        # 하단 미니멀 푸터 바
+        rect(0, 0, 1120, 44, (8, 12, 20), 190)
+        line(Vec(0, 44), Vec(1120, 44), (75, 110, 138), 100)
+        self.text('↑ ↓ 이동  ·  Enter 선택  ·  마우스 클릭 지원', 32, 22, 14, (162, 182, 202))
+        self.text('4개 지역 · 16라운드 · 거점 단조 · 마룡 보스전', 792, 22, 14, (208, 184, 132))
 
     def floor(self, game):
         rect(0, 0, 1120, 760, INK)
@@ -228,7 +327,7 @@ class CampaignRenderer(Renderer):
             # 드래그 중: 아이템을 꽉 집어 드는 철제 건틀릿 손 + 은은한 청록 잔상
             self.bank.draw_cell('ui_cursor', 2, 0, pos + Vec(10, -8), 38, 38, 0.98)
             return
-        hovering = bool(self.hovered_token(game))
+        hovering = bool(self.hovered_token(game)) or (game.mode == 'title' and self.title_button_at(pos) is not None)
         col = 1 if hovering else 0
         # 단검 끝(좌상단 픽셀)이 실제 포인터 좌표 pos에 정확히 맞도록 오프셋 배치
         self.bank.draw_cell('ui_cursor', col, 0, pos + Vec(14, -14), 34, 34, 0.98)
@@ -1030,6 +1129,13 @@ class CampaignRenderer(Renderer):
                     return True
             return True
         if button != 1: return False
+        if game.mode == 'title':
+            idx = self.title_button_at(pos)
+            if idx is not None:
+                game.title_selected = idx
+                game.activate_title_option(idx)
+                return True
+            return False
         if game.mode == 'play' and game.paused and not game.inventory_open:
             # 일시정지 메뉴 버튼 클릭 처리
             if 194 <= pos.x <= 510:

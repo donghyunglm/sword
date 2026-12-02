@@ -336,14 +336,18 @@ def main(argv=None):
                             game.start_boss_rush()
                         continue
                     if game.mode == "title":
-                        if key == pico.SDLK_RETURN:
-                            game.new_game(show_opening=True)
+                        if key in (pico.SDLK_UP, pico.SDLK_w):
+                            game.title_selected = (game.title_selected - 1) % 4
+                        elif key in (pico.SDLK_DOWN, pico.SDLK_s):
+                            game.title_selected = (game.title_selected + 1) % 4
+                        elif key == pico.SDLK_RETURN:
+                            game.activate_title_option()
                         elif key == pico.SDLK_c:
-                            game.continue_game()
+                            game.activate_title_option(1)
                         elif key == pico.SDLK_t:
-                            game.start_training()
+                            game.activate_title_option(2)
                         elif key == pico.SDLK_F2:
-                            game.open_trial_select()
+                            game.activate_title_option(3)
                         elif key == pico.SDLK_ESCAPE:
                             running = False
                     elif game.mode == "select":
